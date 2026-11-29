@@ -40,6 +40,8 @@ YouTube API 키는 이 경로에 필요하지 않다. 메타데이터·자막 �
 
 ## DB 적용과 실행
 
+> 2026-11-30부터 스키마는 Flyway가 관리한다(`docs/migrations/README.md`). 아래는 Flyway 이전 기록이다.
+
 기존 DB는 API 쓰기와 워커를 정지하고 아래 마이그레이션을 **각각 한 번, 순서대로** 적용한 뒤 배포한다. 이미 적용한 단계는 건너뛴다.
 
 1. `docs/migrations/worship-summary-pipeline.sql`
