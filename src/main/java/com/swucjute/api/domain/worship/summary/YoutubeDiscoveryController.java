@@ -14,20 +14,20 @@ public class YoutubeDiscoveryController {
   private final YoutubeDiscoveryService service;
 
   @GetMapping
-  public ApiResponse<Object> status(
+  public ApiResponse<YoutubeDiscoveryStatusResponse> status(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
     return ApiResponse.success(service.status(page, size));
   }
 
   @PostMapping
   @ResponseStatus(HttpStatus.ACCEPTED)
-  public ApiResponse<Object> request() {
+  public ApiResponse<YoutubeDiscoveryRequestResponse> request() {
     return ApiResponse.accepted(service.request(null));
   }
 
   @PostMapping("/{videoId}/retry")
   @ResponseStatus(HttpStatus.ACCEPTED)
-  public ApiResponse<Object> retry(@PathVariable String videoId) {
+  public ApiResponse<YoutubeDiscoveryRequestResponse> retry(@PathVariable String videoId) {
     return ApiResponse.accepted(service.request(videoId));
   }
 }

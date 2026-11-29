@@ -3,6 +3,9 @@ package com.swucjute.api.domain.worship.controller;
 import com.swucjute.api.domain.worship.dto.WorshipSummaryTriggerRequest;
 import com.swucjute.api.domain.worship.dto.WorshipSummaryUpdateRequest;
 import com.swucjute.api.domain.worship.service.WorshipSummaryService;
+import com.swucjute.api.domain.worship.summary.PublicSummaryResponse;
+import com.swucjute.api.domain.worship.summary.SummaryPipelineService;
+import com.swucjute.api.domain.worship.summary.SummaryVersion;
 import com.swucjute.api.global.common.ApiPaths;
 import com.swucjute.api.global.common.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,7 +35,7 @@ public class WorshipSummaryController {
   @org.springframework.web.bind.annotation.ResponseStatus(
       org.springframework.http.HttpStatus.ACCEPTED)
   @PostMapping("/{worshipId}/summary")
-  public ApiResponse<Object> trigger(
+  public ApiResponse<SummaryPipelineService.JobView> trigger(
       @PathVariable Long worshipId,
       @RequestBody(required = false) WorshipSummaryTriggerRequest request) {
     return ApiResponse.accepted(worshipSummaryService.trigger(worshipId, request));
@@ -40,14 +43,14 @@ public class WorshipSummaryController {
 
   @Operation(summary = "예배 요약 결과 조회")
   @GetMapping("/{worshipId}/summary")
-  public ApiResponse<Object> getSummary(@PathVariable Long worshipId) {
+  public ApiResponse<PublicSummaryResponse> getSummary(@PathVariable Long worshipId) {
     return ApiResponse.success(worshipSummaryService.getSummary(worshipId));
   }
 
   @Operation(summary = "예배 요약 수동 수정")
   @PreAuthorize("@worshipAccess.canManage(authentication)")
   @PatchMapping("/{worshipId}/summary")
-  public ApiResponse<Object> updateSummary(
+  public ApiResponse<SummaryVersion> updateSummary(
       @PathVariable Long worshipId, @Valid @RequestBody WorshipSummaryUpdateRequest request) {
     return ApiResponse.success(worshipSummaryService.updateSummary(worshipId, request));
   }
@@ -55,7 +58,7 @@ public class WorshipSummaryController {
   @Operation(summary = "예배 요약 삭제")
   @PreAuthorize("@worshipAccess.canManage(authentication)")
   @DeleteMapping("/{worshipId}/summary")
-  public ApiResponse<Object> deleteSummary(@PathVariable Long worshipId) {
+  public ApiResponse<Void> deleteSummary(@PathVariable Long worshipId) {
     return ApiResponse.success(worshipSummaryService.deleteSummary(worshipId));
   }
 }

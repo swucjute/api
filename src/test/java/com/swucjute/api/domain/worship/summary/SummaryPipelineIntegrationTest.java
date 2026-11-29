@@ -476,7 +476,7 @@ class SummaryPipelineIntegrationTest {
     worker.process(service.claim(job.getId()));
     assertThat(worships.findById(w.getId()).orElseThrow().getStatus())
         .isEqualTo(WorshipStatus.PUBLISHED);
-    assertThat(((Map<?, ?>) service.publicSummary(w.getId())).get("sermonSummary")).isNotNull();
+    assertThat(service.publicSummary(w.getId()).sermonSummary()).isNotNull();
     state = discoveryStates.findById(1L).orElseThrow();
     state.request();
     discoveryStates.save(state);
