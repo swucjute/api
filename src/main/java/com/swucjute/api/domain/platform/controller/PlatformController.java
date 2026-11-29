@@ -78,7 +78,7 @@ public class PlatformController {
 
   @Operation(summary = "플랫폼 승인 상태 변경 (관리자 전용)")
   @PatchMapping("/{platformId}/approval-status")
-  @PreAuthorize("hasRole('ADMIN')")
+  @PreAuthorize("@authz.can('PLATFORM_REVIEW')")
   public ApiResponse<PlatformDetailResponse> updateApprovalStatus(
       @PathVariable Long platformId,
       @Valid @RequestBody PlatformApprovalStatusUpdateRequest request) {

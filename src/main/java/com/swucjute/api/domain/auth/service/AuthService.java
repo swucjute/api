@@ -5,6 +5,7 @@ import com.swucjute.api.domain.auth.dto.response.AuthTokenResponse;
 import com.swucjute.api.domain.auth.entity.RefreshToken;
 import com.swucjute.api.domain.auth.repository.RefreshTokenRepository;
 import com.swucjute.api.domain.member.entity.Member;
+import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
@@ -50,6 +51,13 @@ public class AuthService {
         memberRepository
             .findById(memberId)
             .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+    // 탈퇴·차단·비활성 회원에게는 새 토큰을 발급하지 않는다(승인 대기 회원은 허용).
+    if (member.isWithdrawn()) {
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
+    }
+    if (member.getStatus() != MemberStatus.ACTIVE && member.getStatus() != MemberStatus.PENDING) {
+      throw new CustomException(ErrorCode.MEMBER_NOT_ACTIVE);
+    }
 
     RefreshToken stored =
         refreshTokenRepository

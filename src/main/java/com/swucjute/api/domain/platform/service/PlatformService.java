@@ -2,7 +2,6 @@ package com.swucjute.api.domain.platform.service;
 
 import com.swucjute.api.domain.member.entity.Member;
 import com.swucjute.api.domain.member.entity.MemberProfile;
-import com.swucjute.api.domain.member.entity.MemberRole;
 import com.swucjute.api.domain.member.repository.MemberProfileRepository;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.domain.platform.dto.PlatformApprovalStatusUpdateRequest;
@@ -23,6 +22,8 @@ import com.swucjute.api.domain.platform.repository.PlatformRepository;
 import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
+import com.swucjute.api.global.security.authz.Authz;
+import com.swucjute.api.global.security.authz.Permission;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,7 @@ public class PlatformService {
   private final PlatformMemberRepository platformMemberRepository;
   private final MemberRepository memberRepository;
   private final MemberProfileRepository memberProfileRepository;
+  private final Authz authz;
 
   /** 플랫폼 목록 조회 (approvalStatus/recruiting/operating/closedStatus/keyword 선택 필터, 생성일 내림차순). */
   public PageResponse<PlatformListItemResponse> getPlatforms(
@@ -328,11 +330,11 @@ public class PlatformService {
         .orElseThrow(() -> new CustomException(ErrorCode.PLATFORM_NOT_FOUND));
   }
 
-  /** platform.ownerMember 본인이거나, 전역 MemberRole.ADMIN이어야 통과한다 (PlatformMemberRole과는 무관). */
+  /** platform.ownerMember 본인이거나 PLATFORM_MANAGE_ANY 권한이 있어야 통과한다 (PlatformMemberRole과는 무관). */
   private void requireOwnerOrAdmin(Platform platform) {
     Member current = currentMember();
     boolean isOwner = platform.getOwnerMember().getId().equals(current.getId());
-    boolean isAdmin = current.getMemberRole() == MemberRole.ADMIN;
+    boolean isAdmin = authz.has(current, Permission.PLATFORM_MANAGE_ANY);
     if (!isOwner && !isAdmin) {
       throw new CustomException(ErrorCode.FORBIDDEN);
     }

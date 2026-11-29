@@ -80,6 +80,11 @@ public class Member extends BaseEntity {
     this.lastLoginAt = loginAt;
   }
 
+  /** 회원 역할 변경. 역할 부여·회수 API는 권한 2단계에서 별도 설계한다. */
+  public void changeRole(MemberRole memberRole) {
+    this.memberRole = memberRole;
+  }
+
   /** 회원 상태 변경 (관리자 승인/비활성화 등). */
   public void changeStatus(MemberStatus status) {
     this.status = status;
