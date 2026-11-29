@@ -71,8 +71,10 @@ class AuthzPhase1Test {
             get("/api/v1/members/church-lookup")
                 .param("name", "없는사람")
                 .param("birthDate", "2000-01-01")
+                .param("phoneNumber", "010-0000-0000")
                 .header("Authorization", token))
-        .andExpect(NOT_BLOCKED_BY_AUTH);
+        // 인증 게이트를 통과해 서비스까지 도달: 교적이 없으므로 404
+        .andExpect(status().isNotFound());
     mvc.perform(createPlatform(token))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.message").value("관리자 승인 후 이용할 수 있습니다"));
