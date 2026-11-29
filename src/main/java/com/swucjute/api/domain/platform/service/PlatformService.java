@@ -22,6 +22,7 @@ import com.swucjute.api.domain.platform.repository.PlatformRepository;
 import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
+import com.swucjute.api.global.security.MemberPrincipal;
 import com.swucjute.api.global.security.authz.Authz;
 import com.swucjute.api.global.security.authz.Permission;
 import java.time.LocalDateTime;
@@ -73,6 +74,8 @@ public class PlatformService {
             operating,
             closedStatusFilter,
             keywordFilter,
+            viewerIdOrNull(),
+            canReview(),
             pageable);
 
     Map<Long, MemberProfile> owners = ownerProfilesByMemberId(platforms.getContent());
@@ -90,6 +93,12 @@ public class PlatformService {
   /** 플랫폼 상세 조회. */
   public PlatformDetailResponse getPlatform(Long platformId) {
     Platform platform = findPlatform(platformId);
+    // 대기·반려 플랫폼은 제안자와 승인 권한자에게만 보인다. 그 외에는 존재 자체를 숨긴다(404).
+    if (platform.getApprovalStatus() != PlatformApprovalStatus.APPROVED
+        && !canReview()
+        && !platform.getOwnerMember().getId().equals(viewerIdOrNull())) {
+      throw new CustomException(ErrorCode.PLATFORM_NOT_FOUND);
+    }
     MemberProfile ownerProfile =
         memberProfileRepository.findByMember(platform.getOwnerMember()).orElse(null);
     long approvedMemberCount =
@@ -345,6 +354,20 @@ public class PlatformService {
         .findById(currentMemberId())
         .filter(m -> !m.isWithdrawn())
         .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+  }
+
+  /** 공개 조회용: 로그인했으면 회원 ID, 아니면 null. */
+  private Long viewerIdOrNull() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    return authentication != null
+            && authentication.getPrincipal() instanceof MemberPrincipal principal
+        ? principal.memberId()
+        : null;
+  }
+
+  private boolean canReview() {
+    return authz.can(
+        SecurityContextHolder.getContext().getAuthentication(), Permission.PLATFORM_REVIEW);
   }
 
   private Long currentMemberId() {
