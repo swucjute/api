@@ -53,6 +53,18 @@ public class ChurchMember extends BaseEntity {
   @JoinColumn(name = "cell_id", foreignKey = @ForeignKey(name = "fk_church_members_cell"))
   private Cell cell;
 
+  /** 교적 신규 등록 (교적 등록 요청 승인 시). */
+  public static ChurchMember create(
+      String name, Gender gender, LocalDate birthDate, String phoneNumber, Cell cell) {
+    ChurchMember churchMember = new ChurchMember();
+    churchMember.name = name;
+    churchMember.gender = gender;
+    churchMember.birthDate = birthDate;
+    churchMember.phoneNumber = phoneNumber;
+    churchMember.cell = cell;
+    return churchMember;
+  }
+
   public void assignCell(Cell cell) {
     this.cell = cell;
   }
