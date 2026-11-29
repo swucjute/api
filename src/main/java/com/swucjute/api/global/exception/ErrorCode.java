@@ -56,6 +56,7 @@ public enum ErrorCode {
   INVALID_PLATFORM_MEMBER_STATUS(400, "유효하지 않은 멤버 상태입니다"),
   PLATFORM_OWNER_CANNOT_LEAVE(400, "소유자는 탈퇴하거나 상태를 변경할 수 없습니다"),
   PLATFORM_NOT_APPROVED(400, "승인되지 않은 플랫폼입니다"),
+  PLATFORM_ACTIVITY_MEMBER_ONLY(403, "플랫폼 멤버만 활동 기록을 작성할 수 있습니다"),
 
   // Home
   NOTICE_NOT_FOUND(404, "공지를 찾을 수 없습니다"),

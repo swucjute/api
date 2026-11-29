@@ -9,9 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PlatformActivityCommentRepository
     extends JpaRepository<PlatformActivityComment, Long> {
 
-  List<PlatformActivityComment> findByActivityAndDeleteYnOrderByCreateDateAsc(
-      PlatformActivity activity, String deleteYn);
+  List<PlatformActivityComment> findByActivityAndDeletedAtIsNullOrderByCreatedAtAsc(
+      PlatformActivity activity);
 
-  Optional<PlatformActivityComment> findByIdAndUserIdAndDeleteYn(
-      Long id, Long userId, String deleteYn);
+  Optional<PlatformActivityComment> findByIdAndMemberIdAndDeletedAtIsNull(Long id, Long memberId);
 }

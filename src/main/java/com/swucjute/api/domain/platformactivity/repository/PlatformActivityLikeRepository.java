@@ -13,14 +13,14 @@ public interface PlatformActivityLikeRepository extends JpaRepository<PlatformAc
 
   List<PlatformActivityLike> findByActivity(PlatformActivity activity);
 
-  Optional<PlatformActivityLike> findByActivityIdAndUserId(Long activityId, Long userId);
+  Optional<PlatformActivityLike> findByActivityIdAndMemberId(Long activityId, Long memberId);
 
-  boolean existsByActivityIdAndUserId(Long activityId, Long userId);
+  boolean existsByActivityIdAndMemberId(Long activityId, Long memberId);
 
   /** 주어진 게시글 중 해당 회원이 좋아요한 게시글 ID 목록 (목록 조회 시 N+1 방지용). */
   @Query(
       "select l.activity.id from PlatformActivityLike l"
-          + " where l.user.id = :userId and l.activity.id in :activityIds")
+          + " where l.member.id = :memberId and l.activity.id in :activityIds")
   List<Long> findLikedActivityIds(
-      @Param("userId") Long userId, @Param("activityIds") Collection<Long> activityIds);
+      @Param("memberId") Long memberId, @Param("activityIds") Collection<Long> activityIds);
 }
