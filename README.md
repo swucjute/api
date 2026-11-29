@@ -267,3 +267,9 @@ Spring Boot 실행 후:
 ## 기여 가이드
 
 커밋 컨벤션, 브랜치 전략, PR 규칙, 코딩 규칙은 [CONTRIBUTING.md](docs/CONTRIBUTING.md)를 참고한다.
+
+## 설교 요약 파이프라인
+
+우리 채널의 OAuth 자막 수집, Claude 설교 구간 선택·요약, 비동기 재실행, 관리자 수동 초안·게시 및 예약 처리를 지원합니다. 설정·API·DB 변경·로컬 인증 방법은 [설교 요약 운영 가이드](docs/api/worship-summary.md)를 확인하세요.
+
+예배 영상 자동 탐색은 [설교 요약 가이드](docs/api/worship-summary.md)의 설정·DB 적용 순서를 따른다. 월요일 06시 단일 자동 탐색, 자막 대기, 비동기 요약, 검증 후 앱 공개 및 관리자 재실행을 지원한다.

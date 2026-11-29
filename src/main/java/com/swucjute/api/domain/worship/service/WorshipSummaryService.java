@@ -1,31 +1,34 @@
 package com.swucjute.api.domain.worship.service;
 
-import com.swucjute.api.domain.worship.dto.WorshipSummaryTriggerRequest;
-import com.swucjute.api.domain.worship.dto.WorshipSummaryUpdateRequest;
-import com.swucjute.api.global.exception.CustomException;
-import com.swucjute.api.global.exception.ErrorCode;
+import com.swucjute.api.domain.worship.dto.*;
+import com.swucjute.api.domain.worship.summary.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class WorshipSummaryService {
+  private final SummaryPipelineService pipeline;
 
-  public Object trigger(Long worshipId, WorshipSummaryTriggerRequest request) {
-    return notImplemented();
+  private String actor() {
+    return SecurityContextHolder.getContext().getAuthentication().getName();
   }
 
-  public Object getSummary(Long worshipId) {
-    return notImplemented();
+  public Object trigger(Long id, WorshipSummaryTriggerRequest request) {
+    return SummaryPipelineService.JobView.from(pipeline.enqueue(id, request, actor()));
   }
 
-  public Object updateSummary(Long worshipId, WorshipSummaryUpdateRequest request) {
-    return notImplemented();
+  public Object getSummary(Long id) {
+    return pipeline.publicSummary(id);
   }
 
-  public Object deleteSummary(Long worshipId) {
-    return notImplemented();
+  public Object updateSummary(Long id, WorshipSummaryUpdateRequest request) {
+    return pipeline.manual(id, request, actor());
   }
 
-  private Object notImplemented() {
-    throw new CustomException(ErrorCode.NOT_IMPLEMENTED);
+  public Object deleteSummary(Long id) {
+    pipeline.hide(id);
+    return null;
   }
 }

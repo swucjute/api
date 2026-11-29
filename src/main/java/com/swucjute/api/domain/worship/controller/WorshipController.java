@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,12 +56,14 @@ public class WorshipController {
   }
 
   @Operation(summary = "예배 등록")
+  @PreAuthorize("@worshipAccess.canManage(authentication)")
   @PostMapping
   public ApiResponse<WorshipDetailResponse> create(@Valid @RequestBody WorshipSaveRequest request) {
     return ApiResponse.success(worshipService.create(request));
   }
 
   @Operation(summary = "예배 수정")
+  @PreAuthorize("@worshipAccess.canManage(authentication)")
   @PutMapping("/{worshipId}")
   public ApiResponse<WorshipDetailResponse> update(
       @PathVariable Long worshipId, @Valid @RequestBody WorshipSaveRequest request) {
@@ -68,6 +71,7 @@ public class WorshipController {
   }
 
   @Operation(summary = "예배 삭제")
+  @PreAuthorize("@worshipAccess.canManage(authentication)")
   @DeleteMapping("/{worshipId}")
   public ApiResponse<Void> delete(@PathVariable Long worshipId) {
     return ApiResponse.success(worshipService.delete(worshipId));

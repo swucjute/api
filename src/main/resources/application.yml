@@ -6,6 +6,11 @@ spring:
   profiles:
     active: local
 
+  task:
+    scheduling:
+      pool:
+        size: 2
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -48,3 +53,31 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-validity-seconds: ${JWT_ACCESS_TTL:3600}
   refresh-token-validity-seconds: ${JWT_REFRESH_TTL:1209600}
+
+worship:
+  discovery:
+    enabled: ${YOUTUBE_DISCOVERY_ENABLED:false}
+    auto-publish: ${YOUTUBE_DISCOVERY_AUTO_PUBLISH:true}
+    monday-cron: ${YOUTUBE_DISCOVERY_MONDAY_CRON:0 0 6 * * MON}
+    title-prefix: "${YOUTUBE_DISCOVERY_TITLE_PREFIX:[주뜨청년부 주일예배]}"
+    lookback-days: ${YOUTUBE_DISCOVERY_LOOKBACK_DAYS:7}
+    max-pages: ${YOUTUBE_DISCOVERY_MAX_PAGES:3}
+    wait-hours: ${YOUTUBE_DISCOVERY_WAIT_HOURS:48}
+  summary:
+    worker-enabled: ${SUMMARY_WORKER_ENABLED:false}
+    schedule-enabled: ${SUMMARY_SCHEDULE_ENABLED:false}
+    auto-publish: ${SUMMARY_AUTO_PUBLISH:false}
+    cron: ${SUMMARY_CRON:0 0 6 * * MON}
+    provider: claude
+    model: ${SUMMARY_MODEL:}
+    api-key: ${ANTHROPIC_API_KEY:}
+    channel-id: ${YOUTUBE_CHANNEL_ID:}
+    client-id: ${YOUTUBE_CLIENT_ID:}
+    client-secret: ${YOUTUBE_CLIENT_SECRET:}
+    refresh-token: ${YOUTUBE_REFRESH_TOKEN:}
+    max-attempts: 4
+    retry-seconds: 900
+    lease-seconds: 600
+    max-transcript-chars: 180000
+    max-summary-chars: 12000
+    max-caption-bytes: 2000000
