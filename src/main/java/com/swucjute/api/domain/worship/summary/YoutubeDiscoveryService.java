@@ -1,7 +1,7 @@
 package com.swucjute.api.domain.worship.summary;
 
-import com.swucjute.api.domain.worship.dto.WorshipSaveRequest;
 import com.swucjute.api.domain.worship.entity.Worship;
+import com.swucjute.api.domain.worship.entity.WorshipStatus;
 import com.swucjute.api.domain.worship.repository.WorshipRepository;
 import com.swucjute.api.domain.worship.summary.repository.*;
 import com.swucjute.api.global.common.PageResponse;
@@ -133,17 +133,14 @@ public class YoutubeDiscoveryService {
     var w =
         worships.saveAndFlush(
             Worship.create(
-                new WorshipSaveRequest(
-                    metadata.sermonTitle(),
-                    LocalDateTime.ofInstant(video.worshipAt(), YoutubeDiscoverySettings.ZONE),
-                    metadata.preacherName(),
-                    metadata.verseReference(),
-                    null,
-                    "https://www.youtube.com/watch?v=" + video.id(),
-                    "DRAFT",
-                    null,
-                    null,
-                    null)));
+                metadata.sermonTitle(),
+                LocalDateTime.ofInstant(video.worshipAt(), YoutubeDiscoverySettings.ZONE),
+                metadata.preacherName(),
+                metadata.verseReference(),
+                null,
+                "https://www.youtube.com/watch?v=" + video.id(),
+                video.id(),
+                WorshipStatus.DRAFT));
     pipeline.enqueueDiscovered(w.getId());
     d.finish(YoutubeDiscovery.State.IMPORTED, null, w.getId(), Instant.now());
   }
