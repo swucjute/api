@@ -1,5 +1,6 @@
 package com.swucjute.api.domain.platformactivity.repository;
 
+import com.swucjute.api.domain.platform.entity.PlatformApprovalStatus;
 import com.swucjute.api.domain.platformactivity.entity.PlatformActivity;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -9,14 +10,16 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PlatformActivityRepository extends JpaRepository<PlatformActivity, Long> {
 
+  /** 공개 피드: 승인된 플랫폼의 삭제되지 않은 글. */
   @EntityGraph(attributePaths = "platform")
-  Page<PlatformActivity> findByDeleteYn(String deleteYn, Pageable pageable);
+  Page<PlatformActivity> findByDeletedAtIsNullAndPlatformApprovalStatus(
+      PlatformApprovalStatus approvalStatus, Pageable pageable);
 
   @EntityGraph(attributePaths = "platform")
-  Page<PlatformActivity> findByPlatformIdAndDeleteYn(
-      Long platformId, String deleteYn, Pageable pageable);
+  Page<PlatformActivity> findByPlatformIdAndDeletedAtIsNullAndPlatformApprovalStatus(
+      Long platformId, PlatformApprovalStatus approvalStatus, Pageable pageable);
 
-  Optional<PlatformActivity> findByIdAndDeleteYn(Long id, String deleteYn);
+  Optional<PlatformActivity> findByIdAndDeletedAtIsNull(Long id);
 
-  Optional<PlatformActivity> findByIdAndUserIdAndDeleteYn(Long id, Long userId, String deleteYn);
+  Optional<PlatformActivity> findByIdAndMemberIdAndDeletedAtIsNull(Long id, Long memberId);
 }

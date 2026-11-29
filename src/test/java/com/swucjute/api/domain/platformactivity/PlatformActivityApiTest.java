@@ -8,12 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swucjute.api.domain.member.entity.Member;
 import com.swucjute.api.domain.member.entity.MemberRole;
+import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.domain.platform.entity.Platform;
+import com.swucjute.api.domain.platform.entity.PlatformApprovalStatus;
+import com.swucjute.api.domain.platform.entity.PlatformMember;
 import com.swucjute.api.domain.platform.repository.PlatformRepository;
 import com.swucjute.api.domain.platformactivity.entity.PlatformActivity;
 import com.swucjute.api.domain.platformactivity.repository.PlatformActivityRepository;
 import com.swucjute.api.global.security.JwtTokenProvider;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +36,7 @@ class PlatformActivityApiTest {
   @Autowired MockMvc mvc;
   @Autowired MemberRepository members;
   @Autowired PlatformRepository platforms;
+  @Autowired com.swucjute.api.domain.platform.repository.PlatformMemberRepository platformMembers;
   @Autowired PlatformActivityRepository activities;
   @Autowired JwtTokenProvider jwt;
 
@@ -42,10 +47,10 @@ class PlatformActivityApiTest {
 
   @BeforeEach
   void setUp() {
-    writer = members.save(Member.ofKakao(UUID.randomUUID().toString(), null));
+    writer = members.save(activeMember());
     token = "Bearer " + jwt.createAccessToken(writer.getId(), MemberRole.USER);
-    reading = platforms.save(platform("독서 모임"));
-    badminton = platforms.save(platform("배드민턴"));
+    reading = platform("독서 모임");
+    badminton = platform("배드민턴");
   }
 
   @Test
@@ -111,6 +116,39 @@ class PlatformActivityApiTest {
   }
 
   @Test
+  void onlyApprovedPlatformMembersCanPost() throws Exception {
+    Member outsider = members.save(activeMember());
+    String outsiderToken = "Bearer " + jwt.createAccessToken(outsider.getId(), MemberRole.USER);
+    String body = "{\"platformId\":" + reading.getId() + ",\"content\":\"글\"}";
+
+    mvc.perform(
+            post("/api/v1/platform-activities")
+                .header("Authorization", outsiderToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("플랫폼 멤버만 활동 기록을 작성할 수 있습니다"));
+
+    mvc.perform(
+            post("/api/v1/platform-activities")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void activitiesOfRejectedPlatformAreHidden() throws Exception {
+    createActivity(badminton, "반려될 플랫폼 글");
+    badminton.changeApprovalStatus(PlatformApprovalStatus.REJECTED);
+    platforms.saveAndFlush(badminton);
+
+    mvc.perform(
+            get("/api/v1/platform-activities").param("platformId", badminton.getId().toString()))
+        .andExpect(jsonPath("$.data.content.length()").value(0));
+  }
+
+  @Test
   void writeRequiresAuthentication() throws Exception {
     mvc.perform(
             post("/api/v1/platform-activities")
@@ -119,11 +157,22 @@ class PlatformActivityApiTest {
         .andExpect(status().isUnauthorized());
   }
 
+  private static Member activeMember() {
+    Member member = Member.ofKakao(UUID.randomUUID().toString(), null);
+    member.changeStatus(MemberStatus.ACTIVE); // 권한 1단계: 쓰기는 승인된 회원만
+    return member;
+  }
+
   private long createActivity(Platform platform, String content) {
     return activities.save(PlatformActivity.create(platform, writer, null, content)).getId();
   }
 
+  /** 승인된 플랫폼 (활동 피드는 승인된 플랫폼 글만 보인다). 작성자는 플랫폼 멤버로 등록한다. */
   private Platform platform(String title) {
-    return Platform.create(writer, title, null, null, null, null, null, null, null, null);
+    Platform p = Platform.create(writer, title, null, null, null, null, null, null, null, null);
+    p.changeApprovalStatus(PlatformApprovalStatus.APPROVED);
+    Platform saved = platforms.save(p);
+    platformMembers.save(PlatformMember.createOwner(saved, writer, LocalDateTime.now()));
+    return saved;
   }
 }

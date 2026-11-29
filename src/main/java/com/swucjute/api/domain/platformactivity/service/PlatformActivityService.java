@@ -5,6 +5,9 @@ import com.swucjute.api.domain.member.entity.MemberProfile;
 import com.swucjute.api.domain.member.repository.MemberProfileRepository;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.domain.platform.entity.Platform;
+import com.swucjute.api.domain.platform.entity.PlatformApprovalStatus;
+import com.swucjute.api.domain.platform.entity.PlatformMemberStatus;
+import com.swucjute.api.domain.platform.repository.PlatformMemberRepository;
 import com.swucjute.api.domain.platform.repository.PlatformRepository;
 import com.swucjute.api.domain.platformactivity.dto.request.PlatformActivityCommentRequest;
 import com.swucjute.api.domain.platformactivity.dto.request.PlatformActivityCreateRequest;
@@ -22,6 +25,7 @@ import com.swucjute.api.domain.platformactivity.repository.PlatformActivityRepos
 import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,26 +43,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PlatformActivityService {
 
-  private static final String NOT_DELETED = "N";
-
   private final PlatformActivityRepository activityRepository;
   private final PlatformActivityCommentRepository commentRepository;
   private final PlatformActivityLikeRepository likeRepository;
   private final MemberRepository memberRepository;
   private final MemberProfileRepository memberProfileRepository;
   private final PlatformRepository platformRepository;
+  private final PlatformMemberRepository platformMemberRepository;
 
   /** 활동 게시글 목록. platformId가 있으면 해당 플랫폼 게시글만 조회한다. viewerId(비로그인 시 null)로 likedByMe를 계산한다. */
   public PageResponse<PlatformActivitySummaryResponse> getActivities(
       Long platformId, int page, int size, Long viewerId) {
-    PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createDate"));
+    PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
     Page<PlatformActivity> activities =
         platformId == null
-            ? activityRepository.findByDeleteYn(NOT_DELETED, pageable)
-            : activityRepository.findByPlatformIdAndDeleteYn(platformId, NOT_DELETED, pageable);
+            ? activityRepository.findByDeletedAtIsNullAndPlatformApprovalStatus(
+                PlatformApprovalStatus.APPROVED, pageable)
+            : activityRepository.findByPlatformIdAndDeletedAtIsNullAndPlatformApprovalStatus(
+                platformId, PlatformApprovalStatus.APPROVED, pageable);
 
     Map<Long, MemberProfile> profiles =
-        profilesByMembers(activities.getContent().stream().map(PlatformActivity::getUser).toList());
+        profilesByMembers(
+            activities.getContent().stream().map(PlatformActivity::getMember).toList());
     Set<Long> likedIds = likedActivityIds(viewerId, activities.getContent());
 
     Page<PlatformActivitySummaryResponse> mapped =
@@ -69,22 +75,22 @@ public class PlatformActivityService {
 
   public PlatformActivityDetailResponse getActivity(Long activityId, Long viewerId) {
     PlatformActivity activity = findActivity(activityId);
-    Map<Long, MemberProfile> profiles = profilesByMembers(List.of(activity.getUser()));
+    Map<Long, MemberProfile> profiles = profilesByMembers(List.of(activity.getMember()));
 
     List<PlatformActivityComment> comments =
-        commentRepository.findByActivityAndDeleteYnOrderByCreateDateAsc(activity, NOT_DELETED);
+        commentRepository.findByActivityAndDeletedAtIsNullOrderByCreatedAtAsc(activity);
     Map<Long, MemberProfile> profilesWithComments =
         profilesByMembers(
             java.util.stream.Stream.concat(
-                    java.util.stream.Stream.of(activity.getUser()),
-                    comments.stream().map(PlatformActivityComment::getUser))
+                    java.util.stream.Stream.of(activity.getMember()),
+                    comments.stream().map(PlatformActivityComment::getMember))
                 .toList());
 
     List<PlatformActivityCommentResponse> commentResponses =
         comments.stream().map(comment -> toComment(comment, profilesWithComments)).toList();
 
     boolean likedByMe =
-        viewerId != null && likeRepository.existsByActivityIdAndUserId(activityId, viewerId);
+        viewerId != null && likeRepository.existsByActivityIdAndMemberId(activityId, viewerId);
 
     return new PlatformActivityDetailResponse(
         activity.getId(),
@@ -92,8 +98,8 @@ public class PlatformActivityService {
         activity.getPlatform().getTitle(),
         activity.getImageUrl(),
         activity.getContent(),
-        writerName(activity.getUser(), profilesWithComments),
-        activity.getCreateDate(),
+        writerName(activity.getMember(), profilesWithComments),
+        activity.getCreatedAt(),
         activity.getLikeCount(),
         activity.getCommentCount(),
         likedByMe,
@@ -108,6 +114,18 @@ public class PlatformActivityService {
         platformRepository
             .findByIdAndDeletedAtIsNull(request.platformId())
             .orElseThrow(() -> new CustomException(ErrorCode.PLATFORM_NOT_FOUND));
+    if (platform.getApprovalStatus() != PlatformApprovalStatus.APPROVED) {
+      throw new CustomException(ErrorCode.PLATFORM_NOT_APPROVED);
+    }
+    // 활동 기록은 그 플랫폼의 승인된 멤버(플랫폼장 포함) 누구나 쓸 수 있다.
+    boolean isApprovedMember =
+        platformMemberRepository
+            .findByPlatformAndMember(platform, member)
+            .filter(pm -> pm.getStatus() == PlatformMemberStatus.APPROVED)
+            .isPresent();
+    if (!isApprovedMember) {
+      throw new CustomException(ErrorCode.PLATFORM_ACTIVITY_MEMBER_ONLY);
+    }
 
     PlatformActivity activity =
         PlatformActivity.create(platform, member, request.imageUrl(), request.content());
@@ -123,15 +141,15 @@ public class PlatformActivityService {
     PlatformActivity activity = findActivityByWriter(activityId, memberId);
     activity.update(request.imageUrl(), request.content());
 
-    MemberProfile profile = memberProfileRepository.findByMember(activity.getUser()).orElse(null);
-    boolean likedByMe = likeRepository.existsByActivityIdAndUserId(activityId, memberId);
+    MemberProfile profile = memberProfileRepository.findByMember(activity.getMember()).orElse(null);
+    boolean likedByMe = likeRepository.existsByActivityIdAndMemberId(activityId, memberId);
     return toSummary(activity, profileMap(memberId, profile), likedByMe);
   }
 
   @Transactional
   public Void delete(Long activityId, Long memberId) {
     PlatformActivity activity = findActivityByWriter(activityId, memberId);
-    activity.softDelete();
+    activity.softDelete(LocalDateTime.now());
     return null;
   }
 
@@ -139,7 +157,7 @@ public class PlatformActivityService {
   public Void addLike(Long activityId, Long memberId) {
     PlatformActivity activity = findActivity(activityId);
     Member member = findMember(memberId);
-    if (!likeRepository.existsByActivityIdAndUserId(activityId, memberId)) {
+    if (!likeRepository.existsByActivityIdAndMemberId(activityId, memberId)) {
       likeRepository.save(PlatformActivityLike.create(activity, member));
       activity.increaseLikeCount();
     }
@@ -150,7 +168,7 @@ public class PlatformActivityService {
   public Void removeLike(Long activityId, Long memberId) {
     PlatformActivity activity = findActivity(activityId);
     likeRepository
-        .findByActivityIdAndUserId(activityId, memberId)
+        .findByActivityIdAndMemberId(activityId, memberId)
         .ifPresent(
             like -> {
               likeRepository.delete(like);
@@ -163,12 +181,12 @@ public class PlatformActivityService {
     PlatformActivity activity = findActivity(activityId);
     List<PlatformActivityLike> likes = likeRepository.findByActivity(activity);
     Map<Long, MemberProfile> profiles =
-        profilesByMembers(likes.stream().map(PlatformActivityLike::getUser).toList());
+        profilesByMembers(likes.stream().map(PlatformActivityLike::getMember).toList());
     return likes.stream()
         .map(
             like ->
                 new PlatformActivityLikeResponse(
-                    like.getUser().getId(), writerName(like.getUser(), profiles)))
+                    like.getMember().getId(), writerName(like.getMember(), profiles)))
         .toList();
   }
 
@@ -189,34 +207,35 @@ public class PlatformActivityService {
       Long commentId, Long memberId, PlatformActivityCommentRequest request) {
     PlatformActivityComment comment =
         commentRepository
-            .findByIdAndUserIdAndDeleteYn(commentId, memberId, NOT_DELETED)
+            .findByIdAndMemberIdAndDeletedAtIsNull(commentId, memberId)
             .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
     comment.update(request.content());
     return toComment(
         comment,
-        profileMap(memberId, memberProfileRepository.findByMember(comment.getUser()).orElse(null)));
+        profileMap(
+            memberId, memberProfileRepository.findByMember(comment.getMember()).orElse(null)));
   }
 
   @Transactional
   public Void deleteComment(Long commentId, Long memberId) {
     PlatformActivityComment comment =
         commentRepository
-            .findByIdAndUserIdAndDeleteYn(commentId, memberId, NOT_DELETED)
+            .findByIdAndMemberIdAndDeletedAtIsNull(commentId, memberId)
             .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-    comment.softDelete();
+    comment.softDelete(LocalDateTime.now());
     comment.getActivity().decreaseCommentCount();
     return null;
   }
 
   private PlatformActivity findActivity(Long activityId) {
     return activityRepository
-        .findByIdAndDeleteYn(activityId, NOT_DELETED)
+        .findByIdAndDeletedAtIsNull(activityId)
         .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
   }
 
   private PlatformActivity findActivityByWriter(Long activityId, Long memberId) {
     return activityRepository
-        .findByIdAndUserIdAndDeleteYn(activityId, memberId, NOT_DELETED)
+        .findByIdAndMemberIdAndDeletedAtIsNull(activityId, memberId)
         .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
   }
 
@@ -252,8 +271,8 @@ public class PlatformActivityService {
         activity.getPlatform().getTitle(),
         activity.getImageUrl(),
         activity.getContent(),
-        writerName(activity.getUser(), profiles),
-        activity.getCreateDate(),
+        writerName(activity.getMember(), profiles),
+        activity.getCreatedAt(),
         activity.getLikeCount(),
         activity.getCommentCount(),
         likedByMe);
@@ -263,9 +282,9 @@ public class PlatformActivityService {
       PlatformActivityComment comment, Map<Long, MemberProfile> profiles) {
     return new PlatformActivityCommentResponse(
         comment.getId(),
-        writerName(comment.getUser(), profiles),
+        writerName(comment.getMember(), profiles),
         comment.getContent(),
-        comment.getCreateDate());
+        comment.getCreatedAt());
   }
 
   private Map<Long, MemberProfile> profileMap(Long memberId, MemberProfile profile) {

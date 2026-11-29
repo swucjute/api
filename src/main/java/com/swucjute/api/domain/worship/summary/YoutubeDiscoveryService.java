@@ -1,9 +1,10 @@
 package com.swucjute.api.domain.worship.summary;
 
-import com.swucjute.api.domain.worship.dto.WorshipSaveRequest;
 import com.swucjute.api.domain.worship.entity.Worship;
+import com.swucjute.api.domain.worship.entity.WorshipStatus;
 import com.swucjute.api.domain.worship.repository.WorshipRepository;
 import com.swucjute.api.domain.worship.summary.repository.*;
+import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.*;
 import java.time.*;
 import java.util.*;
@@ -48,7 +49,7 @@ public class YoutubeDiscoveryService {
   }
 
   @Transactional
-  public Object request(String retryVideoId) {
+  public YoutubeDiscoveryRequestResponse request(String retryVideoId) {
     if (!summary.isWorkerEnabled()) throw new CustomException(ErrorCode.SUMMARY_NOT_CONFIGURED);
     var s = lock();
     if (retryVideoId != null) {
@@ -58,7 +59,7 @@ public class YoutubeDiscoveryService {
           .retry(Instant.now());
     }
     s.request();
-    return Map.of("status", "QUEUED");
+    return YoutubeDiscoveryRequestResponse.queued();
   }
 
   @Transactional
@@ -132,17 +133,14 @@ public class YoutubeDiscoveryService {
     var w =
         worships.saveAndFlush(
             Worship.create(
-                new WorshipSaveRequest(
-                    metadata.sermonTitle(),
-                    LocalDateTime.ofInstant(video.worshipAt(), YoutubeDiscoverySettings.ZONE),
-                    metadata.preacherName(),
-                    metadata.verseReference(),
-                    null,
-                    "https://www.youtube.com/watch?v=" + video.id(),
-                    "DRAFT",
-                    null,
-                    null,
-                    null)));
+                metadata.sermonTitle(),
+                LocalDateTime.ofInstant(video.worshipAt(), YoutubeDiscoverySettings.ZONE),
+                metadata.preacherName(),
+                metadata.verseReference(),
+                null,
+                "https://www.youtube.com/watch?v=" + video.id(),
+                video.id(),
+                WorshipStatus.DRAFT));
     pipeline.enqueueDiscovered(w.getId());
     d.finish(YoutubeDiscovery.State.IMPORTED, null, w.getId(), Instant.now());
   }
@@ -156,22 +154,21 @@ public class YoutubeDiscoveryService {
   }
 
   @Transactional(readOnly = true)
-  public Object status(int page, int size) {
+  public YoutubeDiscoveryStatusResponse status(int page, int size) {
     if (page < 0 || size < 1 || size > 100) throw new CustomException(ErrorCode.INVALID_INPUT);
     var s =
         states
             .findById(1L)
             .orElseThrow(() -> new PipelineFailure("DISCOVERY_MIGRATION_REQUIRED", false));
-    var result = new LinkedHashMap<String, Object>();
-    result.put("enabled", settings.isEnabled());
-    result.put("autoPublish", settings.isAutoPublish());
-    result.put("requested", s.isRequested());
-    result.put("running", s.getLeaseUntil() != null && s.getLeaseUntil().isAfter(Instant.now()));
-    result.put("nextRunAt", s.getNextRunAt());
-    result.put("lastStartedAt", s.getLastStartedAt());
-    result.put("lastCompletedAt", s.getLastCompletedAt());
-    result.put("lastError", s.getLastError());
-    result.put("videos", discoveries.findAllByOrderByFirstSeenAtDesc(PageRequest.of(page, size)));
-    return result;
+    return new YoutubeDiscoveryStatusResponse(
+        settings.isEnabled(),
+        settings.isAutoPublish(),
+        s.isRequested(),
+        s.getLeaseUntil() != null && s.getLeaseUntil().isAfter(Instant.now()),
+        s.getNextRunAt(),
+        s.getLastStartedAt(),
+        s.getLastCompletedAt(),
+        s.getLastError(),
+        PageResponse.of(discoveries.findAllByOrderByFirstSeenAtDesc(PageRequest.of(page, size))));
   }
 }

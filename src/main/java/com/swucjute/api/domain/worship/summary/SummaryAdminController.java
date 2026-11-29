@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/worships")
-@PreAuthorize("@worshipAccess.canManage(authentication)")
+@PreAuthorize("@authz.can('WORSHIP_MANAGE')")
 @RequiredArgsConstructor
 public class SummaryAdminController {
   private final SummaryPipelineService pipeline;
@@ -21,12 +21,13 @@ public class SummaryAdminController {
   private final com.swucjute.api.domain.worship.summary.repository.SummaryJobRepository jobs;
 
   @GetMapping("/{id}")
-  public ApiResponse<Object> worship(@PathVariable Long id) {
+  public ApiResponse<com.swucjute.api.domain.worship.dto.WorshipDetailResponse> worship(
+      @PathVariable Long id) {
     return ApiResponse.success(worships.getAdminWorship(id));
   }
 
   @GetMapping("/{id}/summary")
-  public ApiResponse<Object> detail(
+  public ApiResponse<SummaryAdministrationResponse> detail(
       @PathVariable Long id,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {

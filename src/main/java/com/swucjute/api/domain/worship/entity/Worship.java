@@ -33,38 +33,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Worship extends BaseEntity {
 
-  public static Worship create(com.swucjute.api.domain.worship.dto.WorshipSaveRequest request) {
-    Worship worship = new Worship();
-    worship.apply(request);
-    return worship;
-  }
-
-  public void apply(com.swucjute.api.domain.worship.dto.WorshipSaveRequest request) {
-    sermonTitle = request.sermonTitle();
-    worshipAt = request.worshipAt();
-    preacherName = request.preacherName();
-    verseReference = request.verseReference();
-    verseText = request.verseText();
-    youtubeVideoId =
-        com.swucjute.api.domain.worship.summary.YoutubeVideoId.parse(request.youtubeUrl());
-    youtubeUrl =
-        youtubeVideoId == null ? null : "https://www.youtube.com/watch?v=" + youtubeVideoId;
-    if (request.status() != null) {
-      try {
-        status = WorshipStatus.valueOf(request.status());
-      } catch (IllegalArgumentException e) {
-        throw new com.swucjute.api.global.exception.CustomException(
-            com.swucjute.api.global.exception.ErrorCode.INVALID_INPUT);
-      }
-    }
-  }
-
+  /** 자동 탐색으로 등록된 임시저장(DRAFT) 예배를 요약 완료 후 게시한다. */
   public void publish() {
     status = WorshipStatus.PUBLISHED;
-  }
-
-  public void delete() {
-    deletedAt = LocalDateTime.now();
   }
 
   @Id

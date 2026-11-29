@@ -1,14 +1,15 @@
 package com.swucjute.api.domain.platformactivity.entity;
 
 import com.swucjute.api.domain.member.entity.Member;
+import com.swucjute.api.global.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -16,16 +17,17 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Getter
 @Entity
-@Table(name = "tb_platform_activity_comment")
-@EntityListeners(AuditingEntityListener.class)
+@Table(
+    name = "platform_activity_comments",
+    indexes =
+        @Index(
+            name = "idx_platform_activity_comments_activity",
+            columnList = "activity_id,deleted_at"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PlatformActivityComment {
+public class PlatformActivityComment extends BaseEntity {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,37 +37,29 @@ public class PlatformActivityComment {
   @JoinColumn(
       name = "activity_id",
       nullable = false,
-      foreignKey = @ForeignKey(name = "fk_platform_activity_comment_activity"))
+      foreignKey = @ForeignKey(name = "fk_platform_activity_comments_activity"))
   private PlatformActivity activity;
 
+  /** 작성자. */
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(
-      name = "user_id",
+      name = "member_id",
       nullable = false,
-      foreignKey = @ForeignKey(name = "fk_platform_activity_comment_user"))
-  private Member user;
+      foreignKey = @ForeignKey(name = "fk_platform_activity_comments_member"))
+  private Member member;
 
   @Column(nullable = false, length = 500)
   private String content;
 
-  @CreatedDate
-  @Column(name = "create_date", nullable = false, updatable = false)
-  private LocalDateTime createDate;
-
-  @LastModifiedDate
-  @Column(name = "update_date", nullable = false)
-  private LocalDateTime updateDate;
-
-  @Column(name = "delete_yn", nullable = false, length = 1)
-  private String deleteYn = "N";
+  @Column(name = "deleted_at")
+  private LocalDateTime deletedAt;
 
   public static PlatformActivityComment create(
-      PlatformActivity activity, Member user, String content) {
+      PlatformActivity activity, Member member, String content) {
     PlatformActivityComment comment = new PlatformActivityComment();
     comment.activity = activity;
-    comment.user = user;
+    comment.member = member;
     comment.content = content;
-    comment.deleteYn = "N";
     return comment;
   }
 
@@ -73,7 +67,7 @@ public class PlatformActivityComment {
     this.content = content;
   }
 
-  public void softDelete() {
-    this.deleteYn = "Y";
+  public void softDelete(LocalDateTime deletedAt) {
+    this.deletedAt = deletedAt;
   }
 }

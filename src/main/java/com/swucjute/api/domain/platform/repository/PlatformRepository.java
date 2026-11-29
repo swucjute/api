@@ -15,6 +15,8 @@ public interface PlatformRepository extends JpaRepository<Platform, Long> {
   /**
    * 플랫폼 목록 검색. approvalStatus/recruiting/operating/closedStatus/keyword는 모두 선택 필터이며, keyword는 제목 또는
    * 내용을 부분 검색한다. 삭제된 플랫폼(deletedAt이 있는)은 제외한다.
+   *
+   * <p>공개 범위: 승인(APPROVED)된 플랫폼은 누구나, 대기·반려는 제안자 본인(viewerId)과 승인 권한자(canReview)만 본다.
    */
   @Query(
       value =
@@ -28,6 +30,9 @@ public interface PlatformRepository extends JpaRepository<Platform, Long> {
             and (:keyword is null
                  or p.title like concat('%', :keyword, '%')
                  or p.content like concat('%', :keyword, '%'))
+            and (:canReview = true
+                 or p.approvalStatus = com.swucjute.api.domain.platform.entity.PlatformApprovalStatus.APPROVED
+                 or p.ownerMember.id = :viewerId)
           """,
       countQuery =
           """
@@ -40,6 +45,9 @@ public interface PlatformRepository extends JpaRepository<Platform, Long> {
             and (:keyword is null
                  or p.title like concat('%', :keyword, '%')
                  or p.content like concat('%', :keyword, '%'))
+            and (:canReview = true
+                 or p.approvalStatus = com.swucjute.api.domain.platform.entity.PlatformApprovalStatus.APPROVED
+                 or p.ownerMember.id = :viewerId)
           """)
   Page<Platform> searchPlatforms(
       @Param("approvalStatus") PlatformApprovalStatus approvalStatus,
@@ -47,6 +55,8 @@ public interface PlatformRepository extends JpaRepository<Platform, Long> {
       @Param("operating") Boolean operating,
       @Param("closedStatus") PlatformClosedStatus closedStatus,
       @Param("keyword") String keyword,
+      @Param("viewerId") Long viewerId,
+      @Param("canReview") boolean canReview,
       Pageable pageable);
 
   Optional<Platform> findByIdAndDeletedAtIsNull(Long id);

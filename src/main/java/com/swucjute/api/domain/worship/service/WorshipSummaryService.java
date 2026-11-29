@@ -15,19 +15,19 @@ public class WorshipSummaryService {
     return SecurityContextHolder.getContext().getAuthentication().getName();
   }
 
-  public Object trigger(Long id, WorshipSummaryTriggerRequest request) {
+  public SummaryPipelineService.JobView trigger(Long id, WorshipSummaryTriggerRequest request) {
     return SummaryPipelineService.JobView.from(pipeline.enqueue(id, request, actor()));
   }
 
-  public Object getSummary(Long id) {
+  public PublicSummaryResponse getSummary(Long id) {
     return pipeline.publicSummary(id);
   }
 
-  public Object updateSummary(Long id, WorshipSummaryUpdateRequest request) {
+  public SummaryVersion updateSummary(Long id, WorshipSummaryUpdateRequest request) {
     return pipeline.manual(id, request, actor());
   }
 
-  public Object deleteSummary(Long id) {
+  public Void deleteSummary(Long id) {
     pipeline.hide(id);
     return null;
   }

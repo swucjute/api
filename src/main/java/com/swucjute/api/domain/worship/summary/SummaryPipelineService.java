@@ -4,6 +4,7 @@ import com.swucjute.api.domain.worship.dto.*;
 import com.swucjute.api.domain.worship.entity.*;
 import com.swucjute.api.domain.worship.repository.WorshipRepository;
 import com.swucjute.api.domain.worship.summary.repository.*;
+import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.*;
 import java.time.*;
 import java.util.*;
@@ -328,64 +329,55 @@ public class SummaryPipelineService {
   }
 
   @Transactional(readOnly = true)
-  public Object publicSummary(Long id) {
+  public PublicSummaryResponse publicSummary(Long id) {
     worships
         .findById(id)
         .filter(w -> w.getDeletedAt() == null && w.getStatus() == WorshipStatus.PUBLISHED)
         .orElseThrow(() -> new CustomException(ErrorCode.WORSHIP_NOT_FOUND));
-    var c = controls.findById(id);
     SummaryVersion v =
-        c.map(SummaryControl::getPublishedVersionId).flatMap(versions::findById).orElse(null);
-    if (v == null) return Map.of("worshipId", id, "status", "UNAVAILABLE");
-    var result = new LinkedHashMap<String, Object>();
-    result.put("worshipId", id);
-    result.put("status", "PUBLISHED");
-    result.put("versionId", v.getId());
-    result.put("sermonSummary", v.getSermonSummary());
-    result.put("youtubeTitle", v.getYoutubeTitle());
-    result.put("sermonTitle", v.getSermonTitle());
-    result.put("verseReference", v.getVerseReference());
-    result.put("preacherName", v.getPreacherName());
-    result.put("worshipDate", v.getWorshipDate());
-    result.put("dateSource", v.getDateSource());
-    result.put("content", v.getWeeklyContent() == null ? null : json.parse(v.getWeeklyContent()));
-    result.put(
-        "cardnewsUrl",
-        v.getCardnewsDocId() == null ? null : "/api/v1/worships/" + id + "/summary/cardnews");
-    result.put(
-        "cardnewsBulletUrl",
-        v.getCardnewsDocId() == null
-            ? null
-            : "/api/v1/worships/" + id + "/summary/cardnews?variant=bullet");
-    result.put(
-        "cardnewsProseUrl",
-        v.getCardnewsDocId() == null
-            ? null
-            : "/api/v1/worships/" + id + "/summary/cardnews?variant=prose");
-    result.put("prayerSummary", v.getPrayerSummary());
-    result.put(
-        "prayerTopics", v.getPrayerTopics() == null ? null : json.parse(v.getPrayerTopics()));
-    result.put("startMs", v.getStartMs());
-    result.put("endMs", v.getEndMs());
-    return result;
+        controls
+            .findById(id)
+            .map(SummaryControl::getPublishedVersionId)
+            .flatMap(versions::findById)
+            .orElse(null);
+    if (v == null) return PublicSummaryResponse.unavailable(id);
+    String cardnews =
+        v.getCardnewsDocId() == null ? null : "/api/v1/worships/" + id + "/summary/cardnews";
+    return new PublicSummaryResponse(
+        id,
+        "PUBLISHED",
+        v.getId(),
+        v.getSermonSummary(),
+        v.getYoutubeTitle(),
+        v.getSermonTitle(),
+        v.getVerseReference(),
+        v.getPreacherName(),
+        v.getWorshipDate(),
+        v.getDateSource(),
+        v.getWeeklyContent() == null ? null : json.parse(v.getWeeklyContent()),
+        cardnews,
+        cardnews == null ? null : cardnews + "?variant=bullet",
+        cardnews == null ? null : cardnews + "?variant=prose",
+        v.getPrayerSummary(),
+        v.getPrayerTopics() == null ? null : json.parse(v.getPrayerTopics()),
+        v.getStartMs(),
+        v.getEndMs());
   }
 
   @Transactional(readOnly = true)
-  public Object administration(Long id, int page, int size) {
+  public SummaryAdministrationResponse administration(Long id, int page, int size) {
     if (page < 0 || size < 1 || size > 100) throw new CustomException(ErrorCode.INVALID_INPUT);
     worships
         .findById(id)
         .filter(w -> w.getDeletedAt() == null)
         .orElseThrow(() -> new CustomException(ErrorCode.WORSHIP_NOT_FOUND));
-    var result = new LinkedHashMap<String, Object>();
-    result.put("control", controls.findById(id).orElse(null));
-    result.put(
-        "jobs",
-        jobs.findByWorshipIdOrderByCreatedAtDesc(id, PageRequest.of(page, size))
-            .map(JobView::from));
-    result.put(
-        "versions", versions.findByWorshipIdOrderByCreatedAtDesc(id, PageRequest.of(page, size)));
-    return result;
+    return new SummaryAdministrationResponse(
+        controls.findById(id).orElse(null),
+        PageResponse.of(
+            jobs.findByWorshipIdOrderByCreatedAtDesc(id, PageRequest.of(page, size))
+                .map(JobView::from)),
+        PageResponse.of(
+            versions.findByWorshipIdOrderByCreatedAtDesc(id, PageRequest.of(page, size))));
   }
 
   public record JobView(

@@ -77,7 +77,7 @@ class SummaryPipelineIntegrationTest {
     settings.setApiKey("test-only");
     settings.setAutoPublish(false);
     settings.setMaxAttempts(4);
-    worshipId = worships.save(Worship.create(request("abcdefghijk"))).getId();
+    worshipId = worships.save(worship("abcdefghijk")).getId();
     var cache = new ConcurrentHashMap<String, SummaryTranscript>();
     when(transcripts.save(any()))
         .thenAnswer(
@@ -104,6 +104,18 @@ class SummaryPipelineIntegrationTest {
     when(ai.select(any(), any())).thenReturn(new SummaryAi.Selection(2, 3, 100, 20));
     when(ai.summarize(anyList(), any(SermonMetadata.class), any()))
         .thenReturn(new SummaryAi.Result("원문에 근거한 설교 요약", 80, 40));
+  }
+
+  static Worship worship(String video) {
+    return Worship.create(
+        "설교",
+        LocalDateTime.now().minusDays(1),
+        "목사",
+        null,
+        null,
+        "https://youtu.be/" + video,
+        video,
+        WorshipStatus.PUBLISHED);
   }
 
   static WorshipSaveRequest request(String video) {
@@ -265,7 +277,7 @@ class SummaryPipelineIntegrationTest {
     service.manual(worshipId, new WorshipSummaryUpdateRequest("수동", null, null), "admin");
     service.enqueueScheduled(worshipId);
     assertThat(jobs.count()).isZero();
-    var another = worships.save(Worship.create(request("bcdefghijkl")));
+    var another = worships.save(worship("bcdefghijkl"));
     service.enqueueScheduled(another.getId());
     service.enqueueScheduled(another.getId());
     assertThat(jobs.count()).isEqualTo(1);
@@ -476,7 +488,7 @@ class SummaryPipelineIntegrationTest {
     worker.process(service.claim(job.getId()));
     assertThat(worships.findById(w.getId()).orElseThrow().getStatus())
         .isEqualTo(WorshipStatus.PUBLISHED);
-    assertThat(((Map<?, ?>) service.publicSummary(w.getId())).get("sermonSummary")).isNotNull();
+    assertThat(service.publicSummary(w.getId()).sermonSummary()).isNotNull();
     state = discoveryStates.findById(1L).orElseThrow();
     state.request();
     discoveryStates.save(state);
@@ -514,7 +526,7 @@ class SummaryPipelineIntegrationTest {
   @Test
   void discoveryPreservesExistingAndDeletedWorships() {
     var w = worships.findById(worshipId).orElseThrow();
-    w.delete();
+    w.softDelete(LocalDateTime.now());
     worships.save(w);
     var source = discoveredVideo(true);
     var video =
@@ -672,7 +684,7 @@ class SummaryPipelineIntegrationTest {
                     "insert into worship_summary_controls (worship_id,active_job_id,generation,editorial_revision) values (?, 'missing-job',0,0)",
                     worshipId))
         .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-    assertThatThrownBy(() -> worships.saveAndFlush(Worship.create(request("abcdefghijk"))))
+    assertThatThrownBy(() -> worships.saveAndFlush(worship("abcdefghijk")))
         .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     var length =
         jdbc.queryForObject(

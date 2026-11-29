@@ -19,7 +19,7 @@ public class SummaryCardnewsController {
     return html(service.published(id), variant);
   }
 
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @GetMapping(
       value = "/api/v1/admin/worships/{id}/summary/versions/{versionId}/cardnews",
       produces = "text/html;charset=UTF-8")
@@ -30,7 +30,7 @@ public class SummaryCardnewsController {
     return html(service.version(id, versionId), variant);
   }
 
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @GetMapping("/api/v1/admin/worships/{id}/summary/versions/{versionId}/sermon.srt")
   public ResponseEntity<String> srt(@PathVariable Long id, @PathVariable String versionId) {
     var artifact = service.version(id, versionId);

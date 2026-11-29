@@ -3,17 +3,20 @@ package com.swucjute.api.domain.member.service;
 import com.swucjute.api.domain.auth.repository.RefreshTokenRepository;
 import com.swucjute.api.domain.member.dto.request.MemberProfileRegisterRequest;
 import com.swucjute.api.domain.member.dto.request.MemberUpdateRequest;
-import com.swucjute.api.domain.member.dto.response.ChurchMemberResponse;
+import com.swucjute.api.domain.member.dto.response.ChurchLookupResponse;
 import com.swucjute.api.domain.member.dto.response.MemberMeResponse;
 import com.swucjute.api.domain.member.dto.response.MemberProfileResponse;
 import com.swucjute.api.domain.member.dto.response.MemberSummaryResponse;
 import com.swucjute.api.domain.member.entity.ChurchMember;
+import com.swucjute.api.domain.member.entity.ChurchRegistrationRequest;
+import com.swucjute.api.domain.member.entity.ChurchRegistrationStatus;
 import com.swucjute.api.domain.member.entity.Department;
 import com.swucjute.api.domain.member.entity.Gender;
 import com.swucjute.api.domain.member.entity.Member;
 import com.swucjute.api.domain.member.entity.MemberProfile;
 import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.ChurchMemberRepository;
+import com.swucjute.api.domain.member.repository.ChurchRegistrationRequestRepository;
 import com.swucjute.api.domain.member.repository.MemberProfileRepository;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.global.exception.CustomException;
@@ -34,12 +37,13 @@ public class MemberService {
   private final MemberProfileRepository memberProfileRepository;
   private final RefreshTokenRepository refreshTokenRepository;
   private final ChurchMemberRepository churchMemberRepository;
+  private final ChurchRegistrationRequestRepository churchRegistrationRequestRepository;
 
   /**
-   * 카카오 로그인 후 초기 프로필 등록. 회원당 1회만 가능하다. 소속이 청년(YOUTH)이면 이름(포함 일치)과 생년월일 또는 전화번호 중 하나가 일치하는
-   * 교적부(ChurchMember)가 있어야만 등록할 수 있고(없으면 CHURCH_MEMBER_NOT_FOUND, 이미 다른 회원이 연결한 교적이면
-   * CHURCH_MEMBER_ALREADY_LINKED), 등록과 동시에 회원 상태를 ACTIVE로 활성화한다. 그 외 소속(교역자/코치 등)은 교적부 매칭 없이 등록되며
-   * 관리자 승인을 위해 PENDING을 유지한다.
+   * 카카오 로그인 후 초기 프로필 등록. 회원당 1회만 가능하다. 소속이 청년(YOUTH)이면 이름(포함 일치)·생년월일·전화번호가 모두 일치하는
+   * 교적부(ChurchMember)가 있어야만 등록할 수 있고(교적 등록 요청이 승인된 회원은 그 교적으로 연결)(없으면 CHURCH_MEMBER_NOT_FOUND, 이미
+   * 다른 회원이 연결한 교적이면 CHURCH_MEMBER_ALREADY_LINKED), 등록과 동시에 회원 상태를 ACTIVE로 활성화한다. 그 외 소속(교역자/코치 등)은
+   * 교적부 매칭 없이 등록되며 관리자 승인을 위해 PENDING을 유지한다.
    */
   @Transactional
   public MemberMeResponse registerProfile(Long memberId, MemberProfileRegisterRequest request) {
@@ -48,27 +52,43 @@ public class MemberService {
       throw new CustomException(ErrorCode.PROFILE_ALREADY_EXISTS);
     }
 
-    Gender gender = parseEnum(Gender.class, request.gender(), ErrorCode.INVALID_GENDER);
-    if (gender == null) {
-      throw new CustomException(ErrorCode.INVALID_GENDER);
-    }
+    Gender requestedGender = parseEnum(Gender.class, request.gender(), ErrorCode.INVALID_GENDER);
     Department department = request.department();
 
     // 청년(YOUTH)일 때만 교적부 매칭이 필수이며, 매칭되면 연결하고 회원을 바로 활성화한다.
     ChurchMember churchMember = null;
     if (department == Department.YOUTH) {
+      // 교적 등록 요청이 승인된 회원은 그 교적으로 정확히 연결하고, 아니면 이름·생년월일/전화번호로 매칭한다.
       churchMember =
-          churchMemberRepository
-              .findByNameContainingAndBirthDateOrPhoneNumber(
-                  request.name(), request.birthDate(), request.phoneNumber())
-              .stream()
-              .findFirst()
-              .orElseThrow(() -> new CustomException(ErrorCode.CHURCH_MEMBER_NOT_FOUND));
+          churchRegistrationRequestRepository
+              .findFirstByMemberIdAndStatusOrderByIdDesc(
+                  member.getId(), ChurchRegistrationStatus.APPROVED)
+              .map(ChurchRegistrationRequest::getChurchMember)
+              .orElseGet(
+                  () ->
+                      churchMemberRepository
+                          .findExactMatches(
+                              request.name().trim(), request.birthDate(), request.phoneNumber())
+                          .stream()
+                          .findFirst()
+                          .orElseThrow(
+                              () -> new CustomException(ErrorCode.CHURCH_MEMBER_NOT_FOUND)));
       if (memberProfileRepository.findByChurchMember(churchMember).isPresent()) {
         throw new CustomException(ErrorCode.CHURCH_MEMBER_ALREADY_LINKED);
       }
-      churchMember.assignGenderIfAbsent(gender);
       member.changeStatus(MemberStatus.ACTIVE);
+    }
+
+    // 성별: 요청값 우선, 없으면 연결된 교적의 성별(청년 조회 화면은 성별을 묻지 않는다)
+    Gender gender =
+        requestedGender != null
+            ? requestedGender
+            : churchMember == null ? null : churchMember.getGender();
+    if (gender == null) {
+      throw new CustomException(ErrorCode.INVALID_GENDER);
+    }
+    if (churchMember != null) {
+      churchMember.assignGenderIfAbsent(gender);
     }
 
     MemberProfile profile =
@@ -122,18 +142,15 @@ public class MemberService {
   }
 
   /**
-   * 청년부 등록 조회. 이름(포함 일치)과 생년월일 또는 전화번호 중 하나가 일치하는 교적부의 기본정보(id/이름/성별/생년월일/전화번호)를 반환한다. 프로필 등록 여부와
-   * 무관하게 교적부 자체가 없으면 CHURCH_MEMBER_NOT_FOUND를 던진다.
+   * 청년부 등록 조회. 이름·생년월일·전화번호가 모두 일치하는 교적이 있는지만 알려준다(개인정보 미반환). 없으면 CHURCH_MEMBER_NOT_FOUND → 프론트는 교적
+   * 등록 요청으로 안내한다.
    */
-  public ChurchMemberResponse lookupChurchMember(
+  public ChurchLookupResponse lookupChurchMember(
       String name, LocalDate birthDate, String phoneNumber) {
-    ChurchMember churchMember =
-        churchMemberRepository
-            .findByNameContainingAndBirthDateOrPhoneNumber(name, birthDate, phoneNumber)
-            .stream()
-            .findFirst()
-            .orElseThrow(() -> new CustomException(ErrorCode.CHURCH_MEMBER_NOT_FOUND));
-    return ChurchMemberResponse.of(churchMember);
+    if (churchMemberRepository.findExactMatches(name.trim(), birthDate, phoneNumber).isEmpty()) {
+      throw new CustomException(ErrorCode.CHURCH_MEMBER_NOT_FOUND);
+    }
+    return new ChurchLookupResponse(true);
   }
 
   /** 회원 탈퇴 (soft delete). status=WITHDRAWN, deleted_at 기록 후 리프레시 토큰을 폐기한다. */
