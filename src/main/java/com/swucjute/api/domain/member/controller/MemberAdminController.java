@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(ApiPaths.MEMBERS)
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("@authz.can('MEMBER_MANAGE')")
 public class MemberAdminController {
 
   private final MemberAdminService memberAdminService;

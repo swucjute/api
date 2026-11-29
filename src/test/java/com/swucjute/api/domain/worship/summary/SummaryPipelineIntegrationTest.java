@@ -2,7 +2,6 @@ package com.swucjute.api.domain.worship.summary;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -31,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class SummaryPipelineIntegrationTest {
+  @Autowired com.swucjute.api.global.security.JwtTokenProvider jwt;
   @Autowired SummaryPipelineService service;
   @Autowired SummaryWorker worker;
   @Autowired WorshipRepository worships;
@@ -398,18 +398,21 @@ class SummaryPipelineIntegrationTest {
     ReflectionTestUtils.setField(member, "memberRole", MemberRole.ADMIN);
     member = members.save(member);
     String id = member.getId().toString();
-    mvc.perform(post("/api/v1/worships/" + worshipId + "/summary").with(user(id).roles("ADMIN")))
+    mvc.perform(
+            post("/api/v1/worships/" + worshipId + "/summary").header("Authorization", bearer(id)))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.status").value(202));
     ReflectionTestUtils.setField(member, "memberRole", MemberRole.USER);
     members.save(member);
     mvc.perform(
             patch("/api/v1/worships/" + worshipId + "/summary")
-                .with(user(id).roles("ADMIN"))
+                .header("Authorization", bearer(id))
                 .contentType("application/json")
                 .content("{\"sermonSummary\":\"no\"}"))
         .andExpect(status().isForbidden());
-    mvc.perform(get("/api/v1/admin/worships/" + worshipId + "/summary").with(user(id)))
+    mvc.perform(
+            get("/api/v1/admin/worships/" + worshipId + "/summary")
+                .header("Authorization", bearer(id)))
         .andExpect(status().isForbidden());
     var w = worships.findById(worshipId).orElseThrow();
     ReflectionTestUtils.setField(w, "status", WorshipStatus.DRAFT);
@@ -603,14 +606,25 @@ class SummaryPipelineIntegrationTest {
     ReflectionTestUtils.setField(admin, "memberRole", MemberRole.ADMIN);
     ReflectionTestUtils.setField(admin, "status", MemberStatus.ACTIVE);
     members.save(admin);
-    mvc.perform(post("/api/v1/admin/worships/discovery").with(user("999999")))
+    var normalUser = org.springframework.beans.BeanUtils.instantiateClass(Member.class);
+    ReflectionTestUtils.setField(normalUser, "providerUserId", "discovery-user");
+    ReflectionTestUtils.setField(normalUser, "memberRole", MemberRole.USER);
+    ReflectionTestUtils.setField(normalUser, "status", MemberStatus.ACTIVE);
+    members.save(normalUser);
+    mvc.perform(
+            post("/api/v1/admin/worships/discovery")
+                .header("Authorization", bearer(normalUser.getId().toString())))
         .andExpect(status().isForbidden());
     settings.setWorkerEnabled(true);
     try {
-      mvc.perform(post("/api/v1/admin/worships/discovery").with(user(admin.getId().toString())))
+      mvc.perform(
+              post("/api/v1/admin/worships/discovery")
+                  .header("Authorization", bearer(admin.getId().toString())))
           .andExpect(status().isAccepted())
           .andExpect(jsonPath("$.data.status").value("QUEUED"));
-      mvc.perform(get("/api/v1/admin/worships/discovery").with(user(admin.getId().toString())))
+      mvc.perform(
+              get("/api/v1/admin/worships/discovery")
+                  .header("Authorization", bearer(admin.getId().toString())))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.requested").value(true))
           .andExpect(jsonPath("$.data.leaseToken").doesNotExist());
@@ -665,5 +679,10 @@ class SummaryPipelineIntegrationTest {
             "select character_maximum_length from information_schema.columns where table_name='worship_summary_controls' and column_name='published_version_id'",
             Long.class);
     assertThat(length).isEqualTo(36L);
+  }
+
+  /** 실제 요청과 같이 JWT로 인증한다. 역할·상태는 토큰이 아니라 DB 값으로 판단된다. */
+  private String bearer(String memberId) {
+    return "Bearer " + jwt.createAccessToken(Long.valueOf(memberId), MemberRole.USER);
   }
 }

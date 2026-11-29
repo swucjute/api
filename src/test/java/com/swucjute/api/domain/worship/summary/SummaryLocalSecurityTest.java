@@ -41,8 +41,7 @@ class SummaryLocalSecurityTest {
   void productionProfileDoesNotAcceptLocalRoleShortcut() {
     var environment = new org.springframework.core.env.StandardEnvironment();
     environment.setActiveProfiles("summary-local", "prod");
-    var repository = mock(com.swucjute.api.domain.member.repository.MemberRepository.class);
-    var access = new WorshipAccess(repository, environment);
+    var access = new WorshipAccess(new com.swucjute.api.global.security.authz.Authz(), environment);
     var principal =
         org.springframework.security.core.userdetails.User.withUsername("local-test-admin")
             .password("fake")
@@ -51,7 +50,7 @@ class SummaryLocalSecurityTest {
     var authentication =
         new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
             principal, "fake", principal.getAuthorities());
+    // prod 프로필에서는 로컬 Basic 계정(User principal)을 회원 권한으로 인정하지 않는다
     assertThat(access.canManage(authentication)).isFalse();
-    verifyNoInteractions(repository);
   }
 }

@@ -11,6 +11,8 @@ public enum ErrorCode {
   INVALID_INPUT(400, "잘못된 입력입니다"),
   UNAUTHORIZED(401, "인증이 필요합니다"),
   FORBIDDEN(403, "접근 권한이 없습니다"),
+  MEMBER_APPROVAL_REQUIRED(403, "관리자 승인 후 이용할 수 있습니다"),
+  MEMBER_NOT_ACTIVE(403, "이용이 제한된 계정입니다"),
   NOT_FOUND(404, "리소스를 찾을 수 없습니다"),
   NOT_IMPLEMENTED(501, "아직 구현되지 않은 API입니다"),
   INTERNAL_ERROR(500, "서버 내부 오류입니다"),
