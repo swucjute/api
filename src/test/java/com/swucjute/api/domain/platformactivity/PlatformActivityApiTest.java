@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swucjute.api.domain.member.entity.Member;
 import com.swucjute.api.domain.member.entity.MemberRole;
+import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.domain.platform.entity.Platform;
 import com.swucjute.api.domain.platform.repository.PlatformRepository;
@@ -42,7 +43,9 @@ class PlatformActivityApiTest {
 
   @BeforeEach
   void setUp() {
-    writer = members.save(Member.ofKakao(UUID.randomUUID().toString(), null));
+    Member member = Member.ofKakao(UUID.randomUUID().toString(), null);
+    member.changeStatus(MemberStatus.ACTIVE); // 권한 1단계: 좋아요·댓글은 승인된 회원만
+    writer = members.save(member);
     token = "Bearer " + jwt.createAccessToken(writer.getId(), MemberRole.USER);
     reading = platforms.save(platform("독서 모임"));
     badminton = platforms.save(platform("배드민턴"));

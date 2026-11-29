@@ -20,7 +20,8 @@ jobs:
           distribution: 'temurin'
 
       - name: Build & Test
-        run: ./mvnw clean verify -DskipTests   # TODO: CI에 DB 서비스 붙으면 테스트 활성화
+        # 테스트는 H2 인메모리 DB를 쓰고 외부 Mongo/Redis 없이 통과한다
+        run: ./mvnw clean verify
 
   # develop에 푸시되면 자동 배포
   deploy-dev:
