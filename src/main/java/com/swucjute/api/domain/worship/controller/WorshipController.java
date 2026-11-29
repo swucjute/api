@@ -56,14 +56,14 @@ public class WorshipController {
   }
 
   @Operation(summary = "예배 등록")
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @PostMapping
   public ApiResponse<WorshipDetailResponse> create(@Valid @RequestBody WorshipSaveRequest request) {
     return ApiResponse.success(worshipService.create(request));
   }
 
   @Operation(summary = "예배 수정")
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @PutMapping("/{worshipId}")
   public ApiResponse<WorshipDetailResponse> update(
       @PathVariable Long worshipId, @Valid @RequestBody WorshipSaveRequest request) {
@@ -71,7 +71,7 @@ public class WorshipController {
   }
 
   @Operation(summary = "예배 삭제")
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @DeleteMapping("/{worshipId}")
   public ApiResponse<Void> delete(@PathVariable Long worshipId) {
     return ApiResponse.success(worshipService.delete(worshipId));

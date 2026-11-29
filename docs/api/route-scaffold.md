@@ -27,7 +27,7 @@
 
 - 공개 조회 API는 보안 설정에서 `permitAll`로 열어두었다.
 - 쓰기/관리성 API는 인증 필요 상태로 둔다.
-- JWT 필터는 아직 구현 전이다. 예배 관리 API는 DB의 현재 ACTIVE/ADMIN을 검사하며, 별도 `summary-local` 프로필에서만 단독 확인용 Basic 인증을 지원한다. 로그인 브랜치 통합 시 회원 ID 인증 계약을 연결해야 한다.
+- 인증은 JWT, 권한은 `@authz.can('권한코드')`로 검사한다. 역할·회원 상태는 매 요청 DB 값 기준이다(`docs/auth-guide.md`).
 - 예배/요약 외에 남아 있는 스텁 API는 `501 NOT_IMPLEMENTED`를 반환한다.
 - Flyway migration은 사용하지 않는다. 설교 요약 추가 스키마·기존 데이터 이관은 `docs/migrations/worship-summary-pipeline.sql`을 적용한다.
 

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/worships")
-@PreAuthorize("@worshipAccess.canManage(authentication)")
+@PreAuthorize("@authz.can('WORSHIP_MANAGE')")
 @RequiredArgsConstructor
 public class SummaryAdminController {
   private final SummaryPipelineService pipeline;

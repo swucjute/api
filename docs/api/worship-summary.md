@@ -78,13 +78,7 @@ DB 변경은 코드에도 대응한다:
 
 `ddl-auto=update`가 기존 중복 데이터, collation 변경, 레거시 요약의 데이터 이관까지 해결하는 것은 아니다. 기존 DB의 이러한 변경과 prod(`validate`) 배포에는 마이그레이션 SQL을 사용한다. SQL로 이미 초기 행을 만든 경우에도 서버 초기화는 그 행을 보존한다. 자동 생성된 테이블에 CREATE 스크립트를 중복 실행하지 않는다.
 
-이 브랜치에는 JWT 로그인 구현이 없다. 다른 인증 브랜치를 임의로 병합하지 않았다. 기능 단독 확인에는 **로컬 전용 Basic 인증**을 사용한다:
-
-```sh
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local,summary-local
-```
-
-`summary-local`은 dev/prod 프로필에서는 활성화되지 않는다. 운영에서는 로그인 브랜치의 Authentication.name=회원 ID 계약에 연결해야 한다. `WorshipAccess`가 DB의 현재 ACTIVE/ADMIN/미탈퇴 조건을 검사하므로, JWT에 남아 있는 예전 ADMIN 권한만으로는 관리할 수 없다. 별도 권한 정책 초안의 목회자/임원/담당자 권한을 이번 구현에서 임의로 부여하지 않는다.
+관리 API는 JWT로 인증하고 `WORSHIP_MANAGE` 권한(권한 1단계: 최고관리자)을 검사한다. 권한·회원 상태는 매 요청 DB 값으로 판단하므로 회수가 즉시 반영된다. 토큰 발급과 Swagger 사용법은 `docs/auth-guide.md`를 참고한다. (예전의 로컬 전용 Basic 인증 `summary-local` 프로필은 제거했다.)
 
 ## API 계약
 
@@ -168,7 +162,7 @@ DB 변경은 코드에도 대응한다:
 
 ### 관리자 탐색 API
 
-기존 `WorshipAccess`의 관리자 권한이 필요하다. 일반 사용자는 조회/실행할 수 없다.
+`WORSHIP_MANAGE` 권한이 필요하다. 일반 사용자는 조회/실행할 수 없다.
 
 - `GET /api/v1/admin/worships/discovery?page=0&size=20`: 다음 실행, 실행 중 여부, 마지막 오류, 영상별 이력. lease 토큰·OAuth·AI 키를 노출하지 않는다. IMPORTED는 요약 완료가 아니라 예배·작업 등록 완료를 뜻하며 `worshipId`로 기존 작업 조회 API를 사용한다.
 - `POST /api/v1/admin/worships/discovery`: 202, 탐색 요청을 DB에 기록. 워커가 다음 tick(최대 약 1분, 실행 중이면 그 이후)에 처리한다. 탐색 자동 예약을 꺼도 수동 실행할 수 있으나 워커는 켜져 있어야 한다.
@@ -176,9 +170,9 @@ DB 변경은 코드에도 대응한다:
 - 이미 등록된 예배의 AI 재실행: 기존 `POST /api/v1/worships/{id}/summary`. 자동 탐색 재실행으로 완료/실패 요약을 무제한 새로 만들지 않는다.
 
 ```sh
-curl -u "$SUMMARY_LOCAL_USERNAME:$SUMMARY_LOCAL_PASSWORD" \
+curl -H "Authorization: Bearer $ACCESS_TOKEN" \
   -X POST http://localhost:8080/api/v1/admin/worships/discovery
-curl -u "$SUMMARY_LOCAL_USERNAME:$SUMMARY_LOCAL_PASSWORD" \
+curl -H "Authorization: Bearer $ACCESS_TOKEN" \
   http://localhost:8080/api/v1/admin/worships/discovery
 ```
 

@@ -31,7 +31,7 @@ public class WorshipSummaryController {
   private final WorshipSummaryService worshipSummaryService;
 
   @Operation(summary = "예배 요약 생성/재처리 트리거")
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @org.springframework.web.bind.annotation.ResponseStatus(
       org.springframework.http.HttpStatus.ACCEPTED)
   @PostMapping("/{worshipId}/summary")
@@ -48,7 +48,7 @@ public class WorshipSummaryController {
   }
 
   @Operation(summary = "예배 요약 수동 수정")
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @PatchMapping("/{worshipId}/summary")
   public ApiResponse<SummaryVersion> updateSummary(
       @PathVariable Long worshipId, @Valid @RequestBody WorshipSummaryUpdateRequest request) {
@@ -56,7 +56,7 @@ public class WorshipSummaryController {
   }
 
   @Operation(summary = "예배 요약 삭제")
-  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @PreAuthorize("@authz.can('WORSHIP_MANAGE')")
   @DeleteMapping("/{worshipId}/summary")
   public ApiResponse<Void> deleteSummary(@PathVariable Long worshipId) {
     return ApiResponse.success(worshipSummaryService.deleteSummary(worshipId));
