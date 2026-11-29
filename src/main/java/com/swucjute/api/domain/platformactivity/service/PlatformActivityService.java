@@ -11,11 +11,11 @@ import com.swucjute.api.domain.platformactivity.dto.request.PlatformActivityCrea
 import com.swucjute.api.domain.platformactivity.dto.request.PlatformActivityUpdateRequest;
 import com.swucjute.api.domain.platformactivity.dto.response.PlatformActivityCommentResponse;
 import com.swucjute.api.domain.platformactivity.dto.response.PlatformActivityDetailResponse;
+import com.swucjute.api.domain.platformactivity.dto.response.PlatformActivityLikeResponse;
 import com.swucjute.api.domain.platformactivity.dto.response.PlatformActivitySummaryResponse;
 import com.swucjute.api.domain.platformactivity.entity.PlatformActivity;
 import com.swucjute.api.domain.platformactivity.entity.PlatformActivityComment;
 import com.swucjute.api.domain.platformactivity.entity.PlatformActivityLike;
-import com.swucjute.api.domain.platformactivity.dto.response.PlatformActivityLikeResponse;
 import com.swucjute.api.domain.platformactivity.repository.PlatformActivityCommentRepository;
 import com.swucjute.api.domain.platformactivity.repository.PlatformActivityLikeRepository;
 import com.swucjute.api.domain.platformactivity.repository.PlatformActivityRepository;
@@ -135,39 +135,60 @@ public class PlatformActivityService {
   @Transactional
   public Object removeLike(Long activityId, Long memberId) {
     PlatformActivity activity = findActivity(activityId);
-    likeRepository.findByActivityIdAndUserId(activityId, memberId).ifPresent(like -> {
-      likeRepository.delete(like);
-      activity.decreaseLikeCount();
-    });
+    likeRepository
+        .findByActivityIdAndUserId(activityId, memberId)
+        .ifPresent(
+            like -> {
+              likeRepository.delete(like);
+              activity.decreaseLikeCount();
+            });
     return null;
   }
 
   public Object getLikes(Long activityId) {
     PlatformActivity activity = findActivity(activityId);
     List<PlatformActivityLike> likes = likeRepository.findByActivity(activity);
-    Map<Long, MemberProfile> profiles = profilesByMembers(likes.stream().map(PlatformActivityLike::getUser).toList());
-    return likes.stream().map(like -> new PlatformActivityLikeResponse(like.getUser().getId(), writerName(like.getUser(), profiles))).toList();
+    Map<Long, MemberProfile> profiles =
+        profilesByMembers(likes.stream().map(PlatformActivityLike::getUser).toList());
+    return likes.stream()
+        .map(
+            like ->
+                new PlatformActivityLikeResponse(
+                    like.getUser().getId(), writerName(like.getUser(), profiles)))
+        .toList();
   }
 
   @Transactional
-  public Object createComment(Long activityId, Long memberId, PlatformActivityCommentRequest request) {
+  public Object createComment(
+      Long activityId, Long memberId, PlatformActivityCommentRequest request) {
     PlatformActivity activity = findActivity(activityId);
     Member member = findMember(memberId);
-    PlatformActivityComment comment = commentRepository.save(PlatformActivityComment.create(activity, member, request.content()));
+    PlatformActivityComment comment =
+        commentRepository.save(PlatformActivityComment.create(activity, member, request.content()));
     activity.increaseCommentCount();
-    return toComment(comment, profileMap(memberId, memberProfileRepository.findByMember(member).orElse(null)));
+    return toComment(
+        comment, profileMap(memberId, memberProfileRepository.findByMember(member).orElse(null)));
   }
 
   @Transactional
-  public Object updateComment(Long commentId, Long memberId, PlatformActivityCommentRequest request) {
-    PlatformActivityComment comment = commentRepository.findByIdAndUserIdAndDeleteYn(commentId, memberId, NOT_DELETED).orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+  public Object updateComment(
+      Long commentId, Long memberId, PlatformActivityCommentRequest request) {
+    PlatformActivityComment comment =
+        commentRepository
+            .findByIdAndUserIdAndDeleteYn(commentId, memberId, NOT_DELETED)
+            .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
     comment.update(request.content());
-    return toComment(comment, profileMap(memberId, memberProfileRepository.findByMember(comment.getUser()).orElse(null)));
+    return toComment(
+        comment,
+        profileMap(memberId, memberProfileRepository.findByMember(comment.getUser()).orElse(null)));
   }
 
   @Transactional
   public Object deleteComment(Long commentId, Long memberId) {
-    PlatformActivityComment comment = commentRepository.findByIdAndUserIdAndDeleteYn(commentId, memberId, NOT_DELETED).orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+    PlatformActivityComment comment =
+        commentRepository
+            .findByIdAndUserIdAndDeleteYn(commentId, memberId, NOT_DELETED)
+            .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
     comment.softDelete();
     comment.getActivity().decreaseCommentCount();
     return null;
