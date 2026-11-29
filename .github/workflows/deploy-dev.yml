@@ -10,6 +10,25 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # Flyway 마이그레이션을 실제 MariaDB에 적용해 엔티티와 일치하는지 검증한다 (FlywayMigrationTest).
+    # CI 전용 일회용 DB라 비밀번호는 비밀값이 아니다.
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: swucjute_ci
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: ci-password
+          MARIADB_ROOT_PASSWORD: ci-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      FLYWAY_IT_DB_URL: jdbc:mariadb://localhost:3306/swucjute_ci
+      FLYWAY_IT_DB_USER: ci
+      FLYWAY_IT_DB_PASSWORD: ci-password
     steps:
       - uses: actions/checkout@v4
 
@@ -18,9 +37,10 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: maven   # 의존성·Maven 배포본 캐시 (다운로드 일시 실패 완화)
 
       - name: Build & Test
-        # 테스트는 H2 인메모리 DB를 쓰고 외부 Mongo/Redis 없이 통과한다
+        # 단위·통합 테스트는 H2, FlywayMigrationTest만 위 MariaDB 서비스를 쓴다. Mongo/Redis 불필요
         run: ./mvnw clean verify
 
   # develop에 푸시되면 자동 배포

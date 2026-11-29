@@ -71,3 +71,4 @@ com.swucjute.api
 - `.env` 파일은 절대 커밋하지 않는다.
 - infra 레포는 private. 이 레포에서 infra 레포 URL을 노출하지 않는다.
 - 코드 포맷은 Spotless (Google Java Format). PR 전에 `./mvnw spotless:apply` 실행.
+- DB 스키마는 Flyway가 관리한다. 엔티티를 바꾸면 같은 PR에 `src/main/resources/db/migration/V{n}__설명.sql`을 추가하고, 머지된 V 파일은 고치지 않는다 (`docs/migrations/README.md`).
