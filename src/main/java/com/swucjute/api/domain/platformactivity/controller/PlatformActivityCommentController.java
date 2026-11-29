@@ -1,6 +1,7 @@
 package com.swucjute.api.domain.platformactivity.controller;
 
 import com.swucjute.api.domain.platformactivity.dto.request.PlatformActivityCommentRequest;
+import com.swucjute.api.domain.platformactivity.dto.response.PlatformActivityCommentResponse;
 import com.swucjute.api.domain.platformactivity.service.PlatformActivityService;
 import com.swucjute.api.global.common.ApiPaths;
 import com.swucjute.api.global.common.ApiResponse;
@@ -27,7 +28,7 @@ public class PlatformActivityCommentController {
 
   @Operation(summary = "댓글 수정")
   @PatchMapping("/{commentId}")
-  public ApiResponse<Object> updateComment(
+  public ApiResponse<PlatformActivityCommentResponse> updateComment(
       @PathVariable Long commentId,
       @AuthenticationPrincipal MemberPrincipal principal,
       @Valid @RequestBody PlatformActivityCommentRequest request) {
@@ -37,7 +38,7 @@ public class PlatformActivityCommentController {
 
   @Operation(summary = "댓글 삭제")
   @DeleteMapping("/{commentId}")
-  public ApiResponse<Object> deleteComment(
+  public ApiResponse<Void> deleteComment(
       @PathVariable Long commentId, @AuthenticationPrincipal MemberPrincipal principal) {
     return ApiResponse.success(
         platformActivityService.deleteComment(commentId, principal.memberId()));
