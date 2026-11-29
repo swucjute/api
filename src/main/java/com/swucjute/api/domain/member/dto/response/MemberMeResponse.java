@@ -7,8 +7,10 @@ import com.swucjute.api.domain.member.entity.Member;
 import com.swucjute.api.domain.member.entity.MemberProfile;
 import com.swucjute.api.domain.member.entity.MemberRole;
 import com.swucjute.api.domain.member.entity.MemberStatus;
+import com.swucjute.api.global.security.authz.Permission;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** 내 정보 전체 조회 응답 (마이페이지용). 프로필 미등록 회원은 {@code profile}이 null이다. */
 public record MemberMeResponse(
@@ -18,7 +20,11 @@ public record MemberMeResponse(
     MemberStatus status,
     LocalDateTime lastLoginAt,
     boolean profileCompleted,
-    ProfileInfo profile) {
+    ProfileInfo profile,
+    /** 유효한 역할 코드 (예: SUPER_ADMIN, WORSHIP_MANAGER). */
+    List<String> roles,
+    /** 전역 권한. 프론트는 이 값으로 관리 메뉴를 보여주거나 숨긴다(실제 검사는 서버). */
+    List<Permission> permissions) {
 
   public record ProfileInfo(
       String name,
@@ -45,7 +51,8 @@ public record MemberMeResponse(
     }
   }
 
-  public static MemberMeResponse of(Member member, MemberProfile profile) {
+  public static MemberMeResponse of(
+      Member member, MemberProfile profile, List<String> roles, List<Permission> permissions) {
     return new MemberMeResponse(
         member.getId(),
         member.getEmail(),
@@ -53,6 +60,8 @@ public record MemberMeResponse(
         member.getStatus(),
         member.getLastLoginAt(),
         profile != null,
-        profile == null ? null : ProfileInfo.of(profile));
+        profile == null ? null : ProfileInfo.of(profile),
+        roles,
+        permissions);
   }
 }

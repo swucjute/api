@@ -7,12 +7,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.swucjute.api.domain.member.entity.*;
 import com.swucjute.api.domain.member.repository.MemberRepository;
+import com.swucjute.api.domain.role.entity.BuiltInRole;
+import com.swucjute.api.domain.role.repository.RoleAssignmentRepository;
+import com.swucjute.api.domain.role.repository.RoleRepository;
 import com.swucjute.api.domain.worship.document.repository.SummaryTranscriptRepository;
 import com.swucjute.api.domain.worship.dto.*;
 import com.swucjute.api.domain.worship.entity.*;
 import com.swucjute.api.domain.worship.repository.*;
 import com.swucjute.api.domain.worship.summary.repository.*;
 import com.swucjute.api.global.exception.CustomException;
+import com.swucjute.api.support.RoleTestSupport;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -31,6 +35,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class SummaryPipelineIntegrationTest {
   @Autowired com.swucjute.api.global.security.JwtTokenProvider jwt;
+  @Autowired RoleRepository roles;
+  @Autowired RoleAssignmentRepository roleAssignments;
   @Autowired SummaryPipelineService service;
   @Autowired SummaryWorker worker;
   @Autowired WorshipRepository worships;
@@ -72,6 +78,7 @@ class SummaryPipelineIntegrationTest {
     versions.deleteAll();
     jobs.deleteAll();
     worships.deleteAll();
+    roleAssignments.deleteAll();
     members.deleteAll();
     settings.setModel("test-model");
     settings.setApiKey("test-only");
@@ -407,15 +414,14 @@ class SummaryPipelineIntegrationTest {
     var member = org.springframework.beans.BeanUtils.instantiateClass(Member.class);
     ReflectionTestUtils.setField(member, "providerUserId", "test-admin");
     ReflectionTestUtils.setField(member, "status", MemberStatus.ACTIVE);
-    ReflectionTestUtils.setField(member, "memberRole", MemberRole.ADMIN);
     member = members.save(member);
+    var grant = RoleTestSupport.grant(roles, roleAssignments, member, BuiltInRole.WORSHIP_MANAGER);
     String id = member.getId().toString();
     mvc.perform(
             post("/api/v1/worships/" + worshipId + "/summary").header("Authorization", bearer(id)))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.status").value(202));
-    ReflectionTestUtils.setField(member, "memberRole", MemberRole.USER);
-    members.save(member);
+    RoleTestSupport.revoke(roleAssignments, grant); // 예배 담당 회수 → 즉시 권한 상실
     mvc.perform(
             patch("/api/v1/worships/" + worshipId + "/summary")
                 .header("Authorization", bearer(id))
@@ -615,9 +621,9 @@ class SummaryPipelineIntegrationTest {
   void discoveryAdminRequestIsDurableAndUserCannotRequest() throws Exception {
     var admin = org.springframework.beans.BeanUtils.instantiateClass(Member.class);
     ReflectionTestUtils.setField(admin, "providerUserId", "discovery-admin");
-    ReflectionTestUtils.setField(admin, "memberRole", MemberRole.ADMIN);
     ReflectionTestUtils.setField(admin, "status", MemberStatus.ACTIVE);
     members.save(admin);
+    RoleTestSupport.grant(roles, roleAssignments, admin, BuiltInRole.WORSHIP_MANAGER);
     var normalUser = org.springframework.beans.BeanUtils.instantiateClass(Member.class);
     ReflectionTestUtils.setField(normalUser, "providerUserId", "discovery-user");
     ReflectionTestUtils.setField(normalUser, "memberRole", MemberRole.USER);

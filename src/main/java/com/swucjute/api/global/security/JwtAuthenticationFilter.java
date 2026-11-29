@@ -1,12 +1,16 @@
 package com.swucjute.api.global.security;
 
+import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.MemberRepository;
+import com.swucjute.api.domain.role.repository.RoleAssignmentRepository;
+import com.swucjute.api.global.security.authz.Permission;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -26,6 +30,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private final JwtTokenProvider jwtTokenProvider;
   private final MemberRepository memberRepository;
+  private final RoleAssignmentRepository assignments;
 
   @Override
   protected void doFilterInternal(
@@ -45,14 +50,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
           .filter(member -> !member.isWithdrawn())
           .ifPresent(
               member -> {
+                // 권한은 역할표(member_roles → role_permissions)에서 매 요청 읽는다. 승인된 회원만 권한을 가진다.
+                Set<Permission> permissions =
+                    member.getStatus() == MemberStatus.ACTIVE
+                        ? assignments.findActiveGlobalPermissions(
+                            member.getId(), LocalDateTime.now())
+                        : Set.of();
                 MemberPrincipal principal =
-                    new MemberPrincipal(member.getId(), member.getMemberRole(), member.getStatus());
-                // 승인된(ACTIVE) 회원만 역할 권한을 가진다. 대기·차단 회원은 역할이 있어도 관리 권한이 없다.
+                    new MemberPrincipal(member.getId(), member.getStatus(), permissions);
                 var authorities =
-                    principal.isActive()
-                        ? List.of(
-                            new SimpleGrantedAuthority("ROLE_" + member.getMemberRole().name()))
-                        : List.<SimpleGrantedAuthority>of();
+                    permissions.stream().map(p -> new SimpleGrantedAuthority(p.name())).toList();
                 var authentication =
                     new UsernamePasswordAuthenticationToken(principal, null, authorities);
                 authentication.setDetails(
