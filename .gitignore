@@ -45,3 +45,12 @@ target/generated-sources/
 
 # === Local DB review artifacts ===
 docs/db/
+
+# Public configuration template (no credentials)
+!.env.summary.example
+__pycache__/
+
+# Google OAuth client credentials
+client_secret_*.json
+
+.youtube-test/

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,11 +28,14 @@ public class WorshipSummaryController {
   private final WorshipSummaryService worshipSummaryService;
 
   @Operation(summary = "예배 요약 생성/재처리 트리거")
+  @PreAuthorize("@worshipAccess.canManage(authentication)")
+  @org.springframework.web.bind.annotation.ResponseStatus(
+      org.springframework.http.HttpStatus.ACCEPTED)
   @PostMapping("/{worshipId}/summary")
   public ApiResponse<Object> trigger(
       @PathVariable Long worshipId,
       @RequestBody(required = false) WorshipSummaryTriggerRequest request) {
-    return ApiResponse.success(worshipSummaryService.trigger(worshipId, request));
+    return ApiResponse.accepted(worshipSummaryService.trigger(worshipId, request));
   }
 
   @Operation(summary = "예배 요약 결과 조회")
@@ -41,6 +45,7 @@ public class WorshipSummaryController {
   }
 
   @Operation(summary = "예배 요약 수동 수정")
+  @PreAuthorize("@worshipAccess.canManage(authentication)")
   @PatchMapping("/{worshipId}/summary")
   public ApiResponse<Object> updateSummary(
       @PathVariable Long worshipId, @Valid @RequestBody WorshipSummaryUpdateRequest request) {
@@ -48,6 +53,7 @@ public class WorshipSummaryController {
   }
 
   @Operation(summary = "예배 요약 삭제")
+  @PreAuthorize("@worshipAccess.canManage(authentication)")
   @DeleteMapping("/{worshipId}/summary")
   public ApiResponse<Object> deleteSummary(@PathVariable Long worshipId) {
     return ApiResponse.success(worshipSummaryService.deleteSummary(worshipId));

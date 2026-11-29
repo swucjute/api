@@ -33,6 +33,7 @@ public enum ErrorCode {
 
   // Worship
   WORSHIP_NOT_FOUND(404, "예배를 찾을 수 없습니다"),
+  SUMMARY_NOT_CONFIGURED(503, "AI 모델 설정이 필요합니다"),
   SUMMARY_NOT_FOUND(404, "예배 요약을 찾을 수 없습니다"),
   SUMMARY_ALREADY_PROCESSING(409, "이미 요약 처리 중입니다"),
   CAPTION_NOT_FOUND(404, "자막을 찾을 수 없습니다"),

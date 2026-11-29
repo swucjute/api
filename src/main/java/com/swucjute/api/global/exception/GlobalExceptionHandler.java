@@ -65,6 +65,17 @@ public class GlobalExceptionHandler {
     return ResponseEntity.badRequest().body(ApiResponse.error(400, "요청 형식이 올바르지 않습니다"));
   }
 
+  @ExceptionHandler(
+      org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ApiResponse<Void>> handleTypeMismatch() {
+    return ResponseEntity.badRequest().body(ApiResponse.error(400, "잘못된 입력입니다"));
+  }
+
+  @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+  public ResponseEntity<ApiResponse<Void>> handleDataConflict() {
+    return ResponseEntity.status(409).body(ApiResponse.error(409, "이미 등록된 영상이거나 데이터 제약 조건과 충돌합니다"));
+  }
+
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
     log.error("Unhandled exception", e);

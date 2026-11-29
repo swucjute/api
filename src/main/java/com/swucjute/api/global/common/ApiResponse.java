@@ -14,6 +14,10 @@ public class ApiResponse<T> {
   private String message;
   private T data;
 
+  public static <T> ApiResponse<T> accepted(T data) {
+    return new ApiResponse<>(202, "접수되었습니다", data);
+  }
+
   public static <T> ApiResponse<T> success(T data) {
     return new ApiResponse<>(200, "성공", data);
   }

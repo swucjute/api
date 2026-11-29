@@ -19,6 +19,10 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
     name = "worships",
+    uniqueConstraints =
+        @jakarta.persistence.UniqueConstraint(
+            name = "uk_worships_youtube_video_id",
+            columnNames = "youtube_video_id"),
     indexes = {
       @Index(name = "idx_worships_sermon_title", columnList = "sermon_title"),
       @Index(name = "idx_worships_worship_at", columnList = "worship_at"),
@@ -28,6 +32,40 @@ import lombok.NoArgsConstructor;
     })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Worship extends BaseEntity {
+
+  public static Worship create(com.swucjute.api.domain.worship.dto.WorshipSaveRequest request) {
+    Worship worship = new Worship();
+    worship.apply(request);
+    return worship;
+  }
+
+  public void apply(com.swucjute.api.domain.worship.dto.WorshipSaveRequest request) {
+    sermonTitle = request.sermonTitle();
+    worshipAt = request.worshipAt();
+    preacherName = request.preacherName();
+    verseReference = request.verseReference();
+    verseText = request.verseText();
+    youtubeVideoId =
+        com.swucjute.api.domain.worship.summary.YoutubeVideoId.parse(request.youtubeUrl());
+    youtubeUrl =
+        youtubeVideoId == null ? null : "https://www.youtube.com/watch?v=" + youtubeVideoId;
+    if (request.status() != null) {
+      try {
+        status = WorshipStatus.valueOf(request.status());
+      } catch (IllegalArgumentException e) {
+        throw new com.swucjute.api.global.exception.CustomException(
+            com.swucjute.api.global.exception.ErrorCode.INVALID_INPUT);
+      }
+    }
+  }
+
+  public void publish() {
+    status = WorshipStatus.PUBLISHED;
+  }
+
+  public void delete() {
+    deletedAt = LocalDateTime.now();
+  }
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,6 +90,7 @@ public class Worship extends BaseEntity {
   private String youtubeUrl;
 
   @Column(name = "youtube_video_id", length = 50)
+  @com.swucjute.api.global.config.CaseSensitiveVideoId
   private String youtubeVideoId;
 
   @Enumerated(EnumType.STRING)

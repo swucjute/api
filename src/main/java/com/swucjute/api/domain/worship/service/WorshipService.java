@@ -12,15 +12,15 @@ import com.swucjute.api.domain.worship.repository.WorshipAnnouncementRepository;
 import com.swucjute.api.domain.worship.repository.WorshipBulletinRepository;
 import com.swucjute.api.domain.worship.repository.WorshipPraiseRepository;
 import com.swucjute.api.domain.worship.repository.WorshipRepository;
-import com.swucjute.api.domain.worship.repository.WorshipSummaryRepository;
+import com.swucjute.api.domain.worship.summary.SummaryPipelineService;
+import com.swucjute.api.domain.worship.summary.YoutubeVideoId;
 import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,15 +34,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorshipService {
 
   /** 의존성 필드 */
-  private static final Pattern YOUTUBE_ID_PATTERN =
-      Pattern.compile(
-          "(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|embed/|shorts/))([a-zA-Z0-9_-]{6,15})");
-
   private final WorshipRepository worshipRepository;
+
   private final WorshipBulletinRepository worshipBulletinRepository;
   private final WorshipPraiseRepository worshipPraiseRepository;
   private final WorshipAnnouncementRepository worshipAnnouncementRepository;
-  private final WorshipSummaryRepository worshipSummaryRepository;
+  private final SummaryPipelineService summaryPipelineService;
 
   /** Controller-API */
   /* 이번 주/최신 예배 조회 */
@@ -67,8 +64,17 @@ public class WorshipService {
     return PageResponse.of(worships.map(WorshipListItemResponse::of));
   }
 
-  /*예배 상세 조회*/
+  /*예배 상세 조회 (공개: 게시된 예배만)*/
   public WorshipDetailResponse getWorship(Long worshipId) {
+    Worship worship = findWorship(worshipId);
+    if (worship.getStatus() != WorshipStatus.PUBLISHED) {
+      throw new CustomException(ErrorCode.WORSHIP_NOT_FOUND);
+    }
+    return toDetailResponse(worship);
+  }
+
+  /*예배 상세 조회 (관리자: 임시저장 포함)*/
+  public WorshipDetailResponse getAdminWorship(Long worshipId) {
     return toDetailResponse(findWorship(worshipId));
   }
 
@@ -97,7 +103,8 @@ public class WorshipService {
   /*예배 수정*/
   @Transactional
   public WorshipDetailResponse update(Long worshipId, WorshipSaveRequest request) {
-    Worship worship = findWorship(worshipId);
+    Worship worship = lockWorship(worshipId);
+    String previousVideoId = worship.getYoutubeVideoId();
     worship.update(
         request.sermonTitle(),
         request.worshipAt(),
@@ -107,6 +114,13 @@ public class WorshipService {
         request.youtubeUrl(),
         extractYoutubeVideoId(request.youtubeUrl()),
         parseStatus(request.status()));
+
+    // 영상이 바뀌면 기존 요약은 더 이상 유효하지 않으므로 무효화하고, 그 외 수정은 편집 이력만 갱신한다.
+    if (!Objects.equals(previousVideoId, worship.getYoutubeVideoId())) {
+      summaryPipelineService.invalidate(worshipId);
+    } else {
+      summaryPipelineService.editorialChanged(worshipId);
+    }
 
     replaceBulletins(worship, request.bulletins());
     replacePraises(worship, request.praises());
@@ -118,7 +132,9 @@ public class WorshipService {
   /*예배 삭제*/
   @Transactional
   public Void delete(Long worshipId) {
-    findWorship(worshipId).softDelete(LocalDateTime.now());
+    Worship worship = lockWorship(worshipId);
+    summaryPipelineService.invalidate(worshipId);
+    worship.softDelete(LocalDateTime.now());
     return null;
   }
 
@@ -130,6 +146,13 @@ public class WorshipService {
         .orElseThrow(() -> new CustomException(ErrorCode.WORSHIP_NOT_FOUND));
   }
 
+  private Worship lockWorship(Long worshipId) {
+    return worshipRepository
+        .lockById(worshipId)
+        .filter(w -> w.getDeletedAt() == null)
+        .orElseThrow(() -> new CustomException(ErrorCode.WORSHIP_NOT_FOUND));
+  }
+
   private WorshipDetailResponse toDetailResponse(Worship worship) {
     List<WorshipBulletin> bulletins =
         worshipBulletinRepository.findByWorshipAndDeletedAtIsNullOrderBySortOrderAsc(worship);
@@ -137,7 +160,7 @@ public class WorshipService {
         worshipPraiseRepository.findByWorshipAndDeletedAtIsNullOrderBySortOrderAsc(worship);
     List<WorshipAnnouncement> announcements =
         worshipAnnouncementRepository.findByWorshipAndDeletedAtIsNullOrderBySortOrderAsc(worship);
-    boolean hasSummary = worshipSummaryRepository.findByWorshipId(worship.getId()).isPresent();
+    boolean hasSummary = summaryPipelineService.hasPublishedSummary(worship.getId());
     return WorshipDetailResponse.of(worship, bulletins, praises, announcements, hasSummary);
   }
 
@@ -227,11 +250,8 @@ public class WorshipService {
     }
   }
 
+  /** 요약 파이프라인과 동일한 규칙(HTTPS, 11자 영상 ID, 대소문자 구분)으로 영상 ID를 추출한다. */
   private static String extractYoutubeVideoId(String youtubeUrl) {
-    if (youtubeUrl == null || youtubeUrl.isBlank()) {
-      return null;
-    }
-    Matcher matcher = YOUTUBE_ID_PATTERN.matcher(youtubeUrl);
-    return matcher.find() ? matcher.group(1) : null;
+    return YoutubeVideoId.parse(youtubeUrl);
   }
 }
