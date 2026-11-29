@@ -19,10 +19,14 @@ import com.swucjute.api.domain.member.repository.ChurchMemberRepository;
 import com.swucjute.api.domain.member.repository.ChurchRegistrationRequestRepository;
 import com.swucjute.api.domain.member.repository.MemberProfileRepository;
 import com.swucjute.api.domain.member.repository.MemberRepository;
+import com.swucjute.api.domain.role.repository.RoleAssignmentRepository;
+import com.swucjute.api.domain.role.service.RoleService;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
+import com.swucjute.api.global.security.authz.Permission;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +41,8 @@ public class MemberService {
   private final MemberProfileRepository memberProfileRepository;
   private final RefreshTokenRepository refreshTokenRepository;
   private final ChurchMemberRepository churchMemberRepository;
+  private final RoleAssignmentRepository roleAssignmentRepository;
+  private final RoleService roleService;
   private final ChurchRegistrationRequestRepository churchRegistrationRequestRepository;
 
   /**
@@ -106,14 +112,14 @@ public class MemberService {
             churchMember);
     memberProfileRepository.save(profile);
 
-    return MemberMeResponse.of(member, profile);
+    return toMeResponse(member, profile);
   }
 
   /** 내 정보 전체 조회. 프로필 미등록 회원은 profileCompleted=false로 응답한다. */
   public MemberMeResponse getMyProfile(Long memberId) {
     Member member = findActiveMember(memberId);
     MemberProfile profile = memberProfileRepository.findByMember(member).orElse(null);
-    return MemberMeResponse.of(member, profile);
+    return toMeResponse(member, profile);
   }
 
   /** 내 정보 요약 조회 (홈/헤더용 경량 응답). */
@@ -157,6 +163,7 @@ public class MemberService {
   @Transactional
   public Void withdrawMe(Long memberId) {
     Member member = findActiveMember(memberId);
+    roleService.requireNotLastSuperAdmin(memberId);
     member.withdraw(LocalDateTime.now());
     refreshTokenRepository
         .findByMember(member)
@@ -180,5 +187,21 @@ public class MemberService {
     } catch (IllegalArgumentException e) {
       throw new CustomException(error);
     }
+  }
+
+  private MemberMeResponse toMeResponse(Member member, MemberProfile profile) {
+    LocalDateTime now = LocalDateTime.now();
+    List<String> roles =
+        roleAssignmentRepository.findActiveByMember(member.getId(), now).stream()
+            .map(a -> a.getRole().getCode())
+            .distinct()
+            .toList();
+    List<Permission> permissions =
+        member.getStatus() == MemberStatus.ACTIVE
+            ? roleAssignmentRepository.findActiveGlobalPermissions(member.getId(), now).stream()
+                .sorted()
+                .toList()
+            : List.of();
+    return MemberMeResponse.of(member, profile, roles, permissions);
   }
 }

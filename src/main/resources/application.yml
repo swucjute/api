@@ -11,6 +11,12 @@ spring:
       pool:
         size: 2
 
+  # 스키마는 Flyway(src/main/resources/db/migration)가 관리하고, Hibernate는 엔티티와 일치하는지 검증만 한다.
+  # 이력 테이블이 없는 기존 DB에서는 일부러 시작을 실패시킨다(baseline-on-migrate=false). docs/migrations/README.md 참고.
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+
   jpa:
     hibernate:
       ddl-auto: validate

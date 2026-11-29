@@ -14,6 +14,10 @@ import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.domain.platform.entity.Platform;
 import com.swucjute.api.domain.platform.repository.PlatformRepository;
+import com.swucjute.api.domain.role.entity.BuiltInRole;
+import com.swucjute.api.domain.role.repository.RoleAssignmentRepository;
+import com.swucjute.api.domain.role.repository.RoleRepository;
+import com.swucjute.api.support.RoleTestSupport;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,8 @@ class AuthzPhase1Test {
   @Autowired PlatformRepository platforms;
   @Autowired JwtTokenProvider jwt;
   @Autowired AuthService authService;
+  @Autowired RoleRepository roles;
+  @Autowired RoleAssignmentRepository roleAssignments;
 
   private static final ResultMatcher NOT_BLOCKED_BY_AUTH =
       r -> assertThat(r.getResponse().getStatus()).isNotIn(401, 403);
@@ -92,32 +98,47 @@ class AuthzPhase1Test {
 
   @Test
   void revokedAdminLosesPermissionImmediately() throws Exception {
-    // 토큰에는 ADMIN이 들어 있지만 DB에서 USER로 강등된 상태
-    Member m = member(MemberRole.USER, MemberStatus.ACTIVE);
-    String staleAdminToken = token(m, MemberRole.ADMIN);
+    // 최고관리자였다가 회수된 회원: 같은 토큰으로 바로 권한을 잃는다 (토큰의 role claim은 쓰지 않는다)
+    Member m = member(MemberRole.ADMIN, MemberStatus.ACTIVE);
+    var assignment = RoleTestSupport.grant(roles, roleAssignments, m, BuiltInRole.SUPER_ADMIN);
+    String token = token(m, MemberRole.ADMIN);
     Platform p = platform(m);
+    mvc.perform(get("/api/v1/members").header("Authorization", token)).andExpect(status().isOk());
 
-    mvc.perform(approve(p, staleAdminToken)).andExpect(status().isForbidden());
-    mvc.perform(get("/api/v1/members").header("Authorization", staleAdminToken))
+    RoleTestSupport.revoke(roleAssignments, assignment);
+
+    mvc.perform(approve(p, token)).andExpect(status().isForbidden());
+    mvc.perform(get("/api/v1/members").header("Authorization", token))
         .andExpect(status().isForbidden());
   }
 
   @Test
-  void grantedAdminGetsPermissionWithoutReissuingToken() throws Exception {
-    // 토큰은 USER로 발급됐지만 DB에서 ADMIN으로 승격된 상태
-    Member m = member(MemberRole.ADMIN, MemberStatus.ACTIVE);
-    String oldUserToken = token(m, MemberRole.USER);
+  void grantedRoleGetsPermissionWithoutReissuingToken() throws Exception {
+    Member m = member(MemberRole.USER, MemberStatus.ACTIVE);
+    String oldToken = token(m, MemberRole.USER);
     Platform p = platform(m);
+    mvc.perform(approve(p, oldToken)).andExpect(status().isForbidden());
 
-    mvc.perform(approve(p, oldUserToken)).andExpect(status().isOk());
-    mvc.perform(get("/api/v1/members").header("Authorization", oldUserToken))
-        .andExpect(status().isOk());
+    // 플랫폼팀 역할을 받으면 같은 토큰으로 플랫폼 승인은 되지만, 회원 관리는 여전히 불가
+    RoleTestSupport.grant(roles, roleAssignments, m, BuiltInRole.PLATFORM_TEAM);
+    mvc.perform(approve(p, oldToken)).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/members").header("Authorization", oldToken))
+        .andExpect(status().isForbidden());
   }
 
   @Test
-  void pendingAdminHasNoAdminPermission() throws Exception {
-    Member m = member(MemberRole.ADMIN, MemberStatus.PENDING);
+  void memberRoleColumnAloneGrantsNothing() throws Exception {
+    // 기존 member_role=ADMIN 값만으로는 권한이 없다 (권한은 역할 부여로만)
+    Member m = member(MemberRole.ADMIN, MemberStatus.ACTIVE);
     mvc.perform(get("/api/v1/members").header("Authorization", token(m, MemberRole.ADMIN)))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void pendingSuperAdminHasNoPermission() throws Exception {
+    Member m = member(MemberRole.USER, MemberStatus.PENDING);
+    RoleTestSupport.grant(roles, roleAssignments, m, BuiltInRole.SUPER_ADMIN);
+    mvc.perform(get("/api/v1/members").header("Authorization", token(m, MemberRole.USER)))
         .andExpect(status().isForbidden());
   }
 

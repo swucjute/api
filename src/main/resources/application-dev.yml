@@ -7,7 +7,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update   # dev: 빈 스키마에 테이블 자동 생성 (validate는 기존 스키마 검증용)
+      ddl-auto: validate   # 스키마는 Flyway가 생성·변경한다
     show-sql: false
 
   data:

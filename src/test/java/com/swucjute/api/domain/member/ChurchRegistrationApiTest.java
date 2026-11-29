@@ -17,7 +17,11 @@ import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.ChurchMemberRepository;
 import com.swucjute.api.domain.member.repository.MemberProfileRepository;
 import com.swucjute.api.domain.member.repository.MemberRepository;
+import com.swucjute.api.domain.role.entity.BuiltInRole;
+import com.swucjute.api.domain.role.repository.RoleAssignmentRepository;
+import com.swucjute.api.domain.role.repository.RoleRepository;
 import com.swucjute.api.global.security.JwtTokenProvider;
+import com.swucjute.api.support.RoleTestSupport;
 import java.time.LocalDate;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,12 +48,16 @@ class ChurchRegistrationApiTest {
   @Autowired MemberProfileRepository profiles;
   @Autowired ChurchMemberRepository churchMembers;
   @Autowired JwtTokenProvider jwt;
+  @Autowired RoleRepository roles;
+  @Autowired RoleAssignmentRepository roleAssignments;
 
   String adminToken;
 
   @BeforeEach
   void setUp() {
-    adminToken = token(member(MemberRole.ADMIN, MemberStatus.ACTIVE));
+    Member admin = member(MemberRole.USER, MemberStatus.ACTIVE);
+    RoleTestSupport.grant(roles, roleAssignments, admin, BuiltInRole.SUPER_ADMIN);
+    adminToken = token(admin);
   }
 
   @Test

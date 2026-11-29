@@ -19,6 +19,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
   boolean existsByProviderAndProviderUserId(AuthProvider provider, String providerUserId);
 
+  /** 최초 최고관리자 부트스트랩용 (기존 member_role=ADMIN 회원). */
+  java.util.List<Member> findByMemberRoleAndDeletedAtIsNull(
+      com.swucjute.api.domain.member.entity.MemberRole memberRole);
+
   /**
    * 관리자 회원 목록 검색. status/department/keyword는 모두 선택 필터이며, keyword는 프로필의 실명 또는 전화번호를 부분 검색한다. 프로필이 없는
    * 회원(PENDING 등)도 포함하기 위해 MemberProfile을 LEFT JOIN 한다.

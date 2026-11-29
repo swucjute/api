@@ -11,7 +11,11 @@ import com.swucjute.api.domain.member.repository.MemberRepository;
 import com.swucjute.api.domain.platform.entity.Platform;
 import com.swucjute.api.domain.platform.entity.PlatformApprovalStatus;
 import com.swucjute.api.domain.platform.repository.PlatformRepository;
+import com.swucjute.api.domain.role.entity.BuiltInRole;
+import com.swucjute.api.domain.role.repository.RoleAssignmentRepository;
+import com.swucjute.api.domain.role.repository.RoleRepository;
 import com.swucjute.api.global.security.JwtTokenProvider;
+import com.swucjute.api.support.RoleTestSupport;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +36,8 @@ class PlatformVisibilityTest {
   @Autowired MemberRepository members;
   @Autowired PlatformRepository platforms;
   @Autowired JwtTokenProvider jwt;
+  @Autowired RoleRepository roles;
+  @Autowired RoleAssignmentRepository roleAssignments;
 
   Member owner;
   Platform pending;
@@ -67,7 +73,9 @@ class PlatformVisibilityTest {
 
   @Test
   void reviewerSeesAllForApproval() throws Exception {
-    String token = token(member(MemberRole.ADMIN));
+    Member reviewer = member(MemberRole.USER);
+    RoleTestSupport.grant(roles, roleAssignments, reviewer, BuiltInRole.PLATFORM_TEAM);
+    String token = token(reviewer);
     mvc.perform(list(pending, token)).andExpect(jsonPath("$.data.totalElements").value(1));
     mvc.perform(detail(pending, token)).andExpect(status().isOk());
   }

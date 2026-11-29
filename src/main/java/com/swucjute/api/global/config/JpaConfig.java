@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
       "com.swucjute.api.domain.member.repository",
       "com.swucjute.api.domain.platform.repository",
       "com.swucjute.api.domain.platformactivity.repository",
+      "com.swucjute.api.domain.role.repository",
       "com.swucjute.api.domain.worship.repository",
       "com.swucjute.api.domain.worship.summary.repository"
     })

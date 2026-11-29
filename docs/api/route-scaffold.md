@@ -29,7 +29,7 @@
 - 쓰기/관리성 API는 인증 필요 상태로 둔다.
 - 인증은 JWT, 권한은 `@authz.can('권한코드')`로 검사한다. 역할·회원 상태는 매 요청 DB 값 기준이다(`docs/auth-guide.md`).
 - 예배/요약 외에 남아 있는 스텁 API는 `501 NOT_IMPLEMENTED`를 반환한다.
-- Flyway migration은 사용하지 않는다. 설교 요약 추가 스키마·기존 데이터 이관은 `docs/migrations/worship-summary-pipeline.sql`을 적용한다.
+- DB 스키마는 Flyway(`src/main/resources/db/migration`)로 관리한다. 규칙과 기존 DB 전환 방법은 `docs/migrations/README.md`.
 
 - 관리자 채널 탐색 상태/비동기 실행: `GET/POST /api/v1/admin/worships/discovery`
 - 검토 필요 영상 재확인: `POST /api/v1/admin/worships/discovery/{videoId}/retry`

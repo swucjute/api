@@ -11,6 +11,7 @@ import com.swucjute.api.domain.member.entity.MemberProfile;
 import com.swucjute.api.domain.member.entity.MemberStatus;
 import com.swucjute.api.domain.member.repository.MemberProfileRepository;
 import com.swucjute.api.domain.member.repository.MemberRepository;
+import com.swucjute.api.domain.role.service.RoleService;
 import com.swucjute.api.global.common.PageResponse;
 import com.swucjute.api.global.exception.CustomException;
 import com.swucjute.api.global.exception.ErrorCode;
@@ -34,6 +35,7 @@ public class MemberAdminService {
 
   private final MemberRepository memberRepository;
   private final MemberProfileRepository memberProfileRepository;
+  private final RoleService roleService;
 
   /** 회원 목록 조회 (status/department/keyword 선택 필터, 생성일 내림차순). */
   public PageResponse<MemberListItemResponse> getMembers(
@@ -87,6 +89,9 @@ public class MemberAdminService {
     MemberStatus status = parseEnum(MemberStatus.class, request.status(), ErrorCode.INVALID_STATUS);
     if (status == null) {
       throw new CustomException(ErrorCode.INVALID_STATUS);
+    }
+    if (status != MemberStatus.ACTIVE) {
+      roleService.requireNotLastSuperAdmin(memberId); // 마지막 최고관리자를 차단·비활성화하면 아무도 관리할 수 없게 된다
     }
     member.changeStatus(status);
 
