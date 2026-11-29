@@ -6,6 +6,9 @@ public final class ApiPaths {
 
   public static final String AUTH = API_V1 + "/auth";
   public static final String MEMBERS = API_V1 + "/members";
+  public static final String MY_CHURCH_REGISTRATIONS = MEMBERS + "/me/church-registration-requests";
+  public static final String ADMIN_CHURCH_REGISTRATIONS =
+      API_V1 + "/admin/church-registration-requests";
   public static final String WORSHIPS = API_V1 + "/worships";
   public static final String PLATFORMS = API_V1 + "/platforms";
   public static final String PLATFORM_ACTIVITIES = API_V1 + "/platform-activities";
