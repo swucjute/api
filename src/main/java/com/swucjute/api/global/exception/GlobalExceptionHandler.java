@@ -71,6 +71,15 @@ public class GlobalExceptionHandler {
     return ResponseEntity.badRequest().body(ApiResponse.error(400, "잘못된 입력입니다"));
   }
 
+  @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+  public ResponseEntity<ApiResponse<Void>> handleMissingParameter(
+      org.springframework.web.bind.MissingServletRequestParameterException e) {
+    // 필수 @RequestParam 누락은 catch-all(500)이 아니라 400으로 응답한다.
+    log.warn("Missing request parameter: {}", e.getParameterName());
+    return ResponseEntity.badRequest()
+        .body(ApiResponse.error(400, e.getParameterName() + " 파라미터가 필요합니다"));
+  }
+
   @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
   public ResponseEntity<ApiResponse<Void>> handleDataConflict() {
     return ResponseEntity.status(409).body(ApiResponse.error(409, "이미 등록된 영상이거나 데이터 제약 조건과 충돌합니다"));
