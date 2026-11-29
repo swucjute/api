@@ -16,7 +16,8 @@ import java.time.LocalDate;
  */
 public record MemberProfileRegisterRequest(
     @NotBlank(message = "이름은 필수입니다") String name,
-    @NotBlank(message = "성별은 필수입니다") String gender,
+    /** 선택. 비우면 연결된 교적의 성별을 쓴다(청년). 교적이 없는 소속은 필수. */
+    String gender,
     @NotNull(message = "생년월일은 필수입니다") @Past(message = "생년월일은 과거 날짜여야 합니다") LocalDate birthDate,
     @NotBlank(message = "연락처는 필수입니다")
         @Pattern(regexp = RegexPatterns.PHONE_NUMBER, message = RegexPatterns.PHONE_NUMBER_MESSAGE)

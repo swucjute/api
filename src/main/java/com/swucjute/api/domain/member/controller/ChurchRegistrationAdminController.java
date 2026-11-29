@@ -35,7 +35,7 @@ public class ChurchRegistrationAdminController {
 
   @Operation(summary = "교적 등록 요청 목록 (기본: 대기 중, 오래된 순)")
   @GetMapping
-  public ApiResponse<PageResponse<ChurchRegistrationAdminResponse>> list(
+  public ApiResponse<PageResponse<ChurchRegistrationAdminResponse>> listChurchRegistrations(
       @RequestParam(required = false) ChurchRegistrationStatus status,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
@@ -46,7 +46,7 @@ public class ChurchRegistrationAdminController {
       summary = "교적 등록 요청 승인",
       description = "linkChurchMemberId를 주면 기존 교적에 연결하고, 없으면 새 교적을 만든다(cellId로 셀 배정 가능).")
   @PostMapping("/{requestId}/approve")
-  public ApiResponse<ChurchRegistrationAdminResponse> approve(
+  public ApiResponse<ChurchRegistrationAdminResponse> approveChurchRegistration(
       @AuthenticationPrincipal MemberPrincipal principal,
       @PathVariable Long requestId,
       @RequestBody(required = false) ChurchRegistrationApproveRequest request) {
@@ -56,7 +56,7 @@ public class ChurchRegistrationAdminController {
 
   @Operation(summary = "교적 등록 요청 거절")
   @PostMapping("/{requestId}/reject")
-  public ApiResponse<ChurchRegistrationAdminResponse> reject(
+  public ApiResponse<ChurchRegistrationAdminResponse> rejectChurchRegistration(
       @AuthenticationPrincipal MemberPrincipal principal,
       @PathVariable Long requestId,
       @Valid @RequestBody ChurchRegistrationRejectRequest request) {

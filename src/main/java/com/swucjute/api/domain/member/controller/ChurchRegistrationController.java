@@ -30,7 +30,7 @@ public class ChurchRegistrationController {
 
   @Operation(summary = "교적 등록 요청", description = "청년부 등록 조회에서 교적을 찾지 못했을 때, 조회 입력값과 성별로 등록을 요청한다.")
   @PostMapping
-  public ApiResponse<ChurchRegistrationResponse> request(
+  public ApiResponse<ChurchRegistrationResponse> requestChurchRegistration(
       @AuthenticationPrincipal MemberPrincipal principal,
       @Valid @RequestBody ChurchRegistrationCreateRequest request) {
     return ApiResponse.success(churchRegistrationService.request(principal.memberId(), request));
@@ -38,14 +38,14 @@ public class ChurchRegistrationController {
 
   @Operation(summary = "내 최근 교적 등록 요청 조회")
   @GetMapping("/latest")
-  public ApiResponse<ChurchRegistrationResponse> latest(
+  public ApiResponse<ChurchRegistrationResponse> getMyLatestChurchRegistration(
       @AuthenticationPrincipal MemberPrincipal principal) {
     return ApiResponse.success(churchRegistrationService.getMyLatest(principal.memberId()));
   }
 
   @Operation(summary = "교적 등록 요청 취소 (대기 중일 때만)")
   @DeleteMapping("/{requestId}")
-  public ApiResponse<Void> cancel(
+  public ApiResponse<Void> cancelChurchRegistration(
       @AuthenticationPrincipal MemberPrincipal principal, @PathVariable Long requestId) {
     return ApiResponse.success(churchRegistrationService.cancel(principal.memberId(), requestId));
   }

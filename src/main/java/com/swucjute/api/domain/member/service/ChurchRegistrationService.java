@@ -54,7 +54,10 @@ public class ChurchRegistrationService {
         .orElse(false)) {
       throw new CustomException(ErrorCode.CHURCH_MEMBER_ALREADY_LINKED);
     }
-    if (!findCandidates(req.name(), req.birthDate(), req.phoneNumber()).isEmpty()) {
+    // 완전 일치 교적이 있으면 요청 대신 프로필 등록으로 안내한다. 일부만 일치(번호 변경 등)하면 요청을 받고 담당자가 후보를 보고 판단한다.
+    if (!churchMemberRepository
+        .findExactMatches(req.name().trim(), req.birthDate(), req.phoneNumber())
+        .isEmpty()) {
       throw new CustomException(ErrorCode.CHURCH_MEMBER_ALREADY_EXISTS);
     }
     if (requestRepository.existsByPendingMemberId(memberId)) {
@@ -160,9 +163,7 @@ public class ChurchRegistrationService {
 
   private List<ChurchMemberResponse> findCandidates(
       String name, java.time.LocalDate birthDate, String phoneNumber) {
-    return churchMemberRepository
-        .findByNameContainingAndBirthDateOrPhoneNumber(name.trim(), birthDate, phoneNumber)
-        .stream()
+    return churchMemberRepository.findCandidates(name.trim(), birthDate, phoneNumber).stream()
         .map(ChurchMemberResponse::of)
         .toList();
   }

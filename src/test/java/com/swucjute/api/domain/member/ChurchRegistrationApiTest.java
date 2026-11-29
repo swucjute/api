@@ -130,11 +130,62 @@ class ChurchRegistrationApiTest {
     String name = uniqueName();
     String phone = uniquePhone();
     churchMembers.save(
-        ChurchMember.create(name, Gender.FEMALE, LocalDate.of(2000, 1, 1), phone, null));
+        ChurchMember.create(name, Gender.FEMALE, LocalDate.of(2001, 2, 3), phone, null));
 
     requestRegistration(token(member(MemberRole.USER, MemberStatus.PENDING)), name, phone)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value("이미 교적에 등록되어 있습니다. 프로필 등록을 진행해주세요"));
+  }
+
+  @Test
+  void lookupReturnsOnlyMatchedWithoutPersonalInfoAndProfileUsesChurchGender() throws Exception {
+    String name = uniqueName();
+    String phone = uniquePhone();
+    churchMembers.save(
+        ChurchMember.create(name, Gender.MALE, LocalDate.of(2001, 2, 3), phone, null));
+    Member m = member(MemberRole.USER, MemberStatus.PENDING);
+
+    mvc.perform(lookup(token(m), name, "2001-02-03", phone))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.matched").value(true))
+        .andExpect(jsonPath("$.data.phoneNumber").doesNotExist())
+        .andExpect(jsonPath("$.data.birthDate").doesNotExist())
+        .andExpect(jsonPath("$.data.gender").doesNotExist());
+
+    // 성별을 보내지 않으면 교적의 성별로 등록된다
+    mvc.perform(
+            post("/api/v1/members/me/profile")
+                .header("Authorization", token(m))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"name\":\"%s\",\"birthDate\":\"2001-02-03\",\"phoneNumber\":\"%s\",\"department\":\"YOUTH\"}"
+                        .formatted(name, phone)))
+        .andExpect(status().isOk());
+    assertThat(profiles.findByMemberId(m.getId()).orElseThrow().getGender()).isEqualTo(Gender.MALE);
+  }
+
+  @Test
+  void partialMatchCannotImpersonateAndGoesToRegistrationRequest() throws Exception {
+    // 타인의 이름·생년월일은 알지만 전화번호는 모르는 경우 (또는 본인 번호가 바뀐 경우)
+    String name = uniqueName();
+    churchMembers.save(
+        ChurchMember.create(name, Gender.FEMALE, LocalDate.of(2001, 2, 3), uniquePhone(), null));
+    Member m = member(MemberRole.USER, MemberStatus.PENDING);
+    String token = token(m);
+    String otherPhone = uniquePhone();
+
+    mvc.perform(lookup(token, name, "2001-02-03", otherPhone)).andExpect(status().isNotFound());
+    registerProfile(token, name, otherPhone).andExpect(status().isNotFound());
+    assertThat(members.findById(m.getId()).orElseThrow().getStatus())
+        .isEqualTo(MemberStatus.PENDING);
+
+    // 등록 요청은 받아주고, 담당자에게 유사 후보로 보인다
+    long requestId = id(requestRegistration(token, name, otherPhone).andExpect(status().isOk()));
+    mvc.perform(
+            get("/api/v1/admin/church-registration-requests").header("Authorization", adminToken))
+        .andExpect(
+            jsonPath("$.data.content[?(@.requestId == " + requestId + ")].candidates.length()")
+                .value(1));
   }
 
   @Test
@@ -195,6 +246,15 @@ class ChurchRegistrationApiTest {
                 .header("Authorization", token(member(MemberRole.USER, MemberStatus.PENDING))))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("phoneNumber 파라미터가 필요합니다"));
+  }
+
+  private org.springframework.test.web.servlet.RequestBuilder lookup(
+      String token, String name, String birthDate, String phone) {
+    return get("/api/v1/members/church-lookup")
+        .param("name", name)
+        .param("birthDate", birthDate)
+        .param("phoneNumber", phone)
+        .header("Authorization", token);
   }
 
   private ResultActions requestRegistration(String token, String name, String phone)
