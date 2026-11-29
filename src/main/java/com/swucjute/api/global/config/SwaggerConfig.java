@@ -13,7 +13,8 @@ public class SwaggerConfig {
 
   @Bean
   public OpenAPI openAPI() {
-    String jwtSchemeName = "Bearer Token";
+    // 공백 없는 이름: OpenAPI 생성기(Orval 등)가 식별자로 사용한다.
+    String jwtSchemeName = "BearerAuth";
     SecurityRequirement securityRequirement = new SecurityRequirement().addList(jwtSchemeName);
     SecurityScheme securityScheme =
         new SecurityScheme()

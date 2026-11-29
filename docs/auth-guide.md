@@ -118,7 +118,7 @@ curl -X POST http://localhost:8080/api/v1/auth/refresh \
 1. 앱 실행 후 Swagger 접속: `http://localhost:8080/swagger-ui.html`
 2. **4번**에서 받은 `accessToken` 복사.
 3. 우측 상단 **Authorize** 버튼 클릭.
-4. `Bearer Token` 입력란에 **토큰만 붙여넣기** (앞에 `Bearer ` 붙이지 말 것 — HTTP bearer 스킴이라 Swagger가 자동으로 붙입니다) → **Authorize** → **Close**.
+4. `BearerAuth` 입력란에 **토큰만 붙여넣기** (앞에 `Bearer ` 붙이지 말 것 — HTTP bearer 스킴이라 Swagger가 자동으로 붙입니다) → **Authorize** → **Close**.
 5. 이제 각 API의 `Try it out` → `Execute` 시 `Authorization: Bearer ...` 헤더가 자동 포함됩니다. 로그인한 회원 자격으로 호출됩니다.
 6. 로그아웃/토큰 교체는 다시 **Authorize** → 값 지우거나 새 토큰 입력.
 
