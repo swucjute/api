@@ -22,9 +22,11 @@ public enum ErrorCode {
 
   // Member
   MEMBER_NOT_FOUND(404, "회원을 찾을 수 없습니다"),
+  CHURCH_MEMBER_NOT_FOUND(404, "조회 결과가 없습니다. 교적 등록을 요청해주세요"),
   DUPLICATE_EMAIL(409, "이미 사용 중인 이메일입니다"),
   PROFILE_NOT_FOUND(404, "프로필이 등록되지 않았습니다"),
   PROFILE_ALREADY_EXISTS(409, "이미 프로필이 등록된 회원입니다"),
+  CHURCH_MEMBER_ALREADY_LINKED(409, "이미 다른 회원이 등록한 교적입니다"),
   INVALID_DEPARTMENT(400, "유효하지 않은 소속입니다"),
   INVALID_STATUS(400, "유효하지 않은 회원 상태입니다"),
   INVALID_GENDER(400, "유효하지 않은 성별입니다"),
@@ -40,6 +42,12 @@ public enum ErrorCode {
   PLATFORM_NOT_FOUND(404, "플랫폼을 찾을 수 없습니다"),
   PLATFORM_MEMBER_NOT_FOUND(404, "플랫폼 멤버를 찾을 수 없습니다"),
   PLATFORM_MEMBER_ALREADY_EXISTS(409, "이미 플랫폼에 참여 중이거나 신청한 회원입니다"),
+  INVALID_APPROVAL_STATUS(400, "유효하지 않은 승인 상태입니다"),
+  INVALID_OPERATING_STATUS(400, "유효하지 않은 운영 상태입니다"),
+  PLATFORM_NOT_JOINABLE(400, "가입 신청을 받지 않는 플랫폼입니다"),
+  INVALID_PLATFORM_MEMBER_STATUS(400, "유효하지 않은 멤버 상태입니다"),
+  PLATFORM_OWNER_CANNOT_LEAVE(400, "소유자는 탈퇴하거나 상태를 변경할 수 없습니다"),
+  PLATFORM_NOT_APPROVED(400, "승인되지 않은 플랫폼입니다"),
 
   // Home
   NOTICE_NOT_FOUND(404, "공지를 찾을 수 없습니다"),
